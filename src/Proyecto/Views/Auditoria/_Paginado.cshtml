@@ -1,0 +1,19 @@
+@{
+    var f = (FiltroAuditoria)ViewBag.Filtro;
+    int paginas = ViewBag.Paginas;
+    var accion = ViewContext.RouteData.Values["action"]?.ToString();
+}
+<div class="no-print px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+  <span>@ViewBag.Total registros</span>
+  @if (paginas > 1)
+  {
+    <div class="flex gap-1">
+      @for (var p = Math.Max(1, f.Pagina - 3); p <= Math.Min(paginas, f.Pagina + 3); p++)
+      {
+        <a asp-action="@accion" asp-route-pagina="@p" asp-route-desde="@f.Desde?.ToString("yyyy-MM-dd")" asp-route-hasta="@f.Hasta?.ToString("yyyy-MM-dd")"
+           asp-route-usuario="@f.Usuario" asp-route-entidad="@(accion == "Index" ? f.Entidad : null)" asp-route-accion="@f.Accion" asp-route-entidadId="@f.EntidadId"
+           class="px-2.5 py-1 rounded @(p == f.Pagina ? "bg-slate-800 text-white" : "bg-slate-100")">@p</a>
+      }
+    </div>
+  }
+</div>

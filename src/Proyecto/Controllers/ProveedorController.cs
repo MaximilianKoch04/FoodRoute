@@ -2,10 +2,11 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Proyecto.Models.Domain;
 using Proyecto.Repositories.Abstract;
+using Proyecto.Security;
 
 namespace Proyecto.Controllers
 {
-    [Authorize(Roles = "Admin")] // Podés sumar "Vendedor" después si querés
+    [Permiso(Permisos.ProveedoresVer)]
     public class ProveedorController : Controller
     {
         private readonly IProveedorService _proveedorService;
@@ -28,6 +29,7 @@ namespace Proyecto.Controllers
         
         // GET: Muestra el formulario vacío
         [HttpGet]
+        [Permiso(Permisos.ProveedoresGestionar)]
         public IActionResult Crear()
         {
             return View();
@@ -35,6 +37,7 @@ namespace Proyecto.Controllers
 
         // POST: Recibe los datos y los guarda en la base
         [HttpPost]
+        [Permiso(Permisos.ProveedoresGestionar)]
         public async Task<IActionResult> Crear(Proveedor proveedor)
         {
             if (!ModelState.IsValid)
@@ -59,6 +62,7 @@ namespace Proyecto.Controllers
 
         // GET: Busca al proveedor por ID y llena el formulario
         [HttpGet]
+        [Permiso(Permisos.ProveedoresGestionar)]
         public async Task<IActionResult> Editar(int id)
         {
             var proveedor = await _proveedorService.ObtenerPorIdAsync(id);
@@ -72,6 +76,7 @@ namespace Proyecto.Controllers
 
         // POST: Recibe los datos modificados y los actualiza
         [HttpPost]
+        [Permiso(Permisos.ProveedoresGestionar)]
         public async Task<IActionResult> Editar(Proveedor proveedor)
         {
             if (!ModelState.IsValid)
@@ -96,6 +101,7 @@ namespace Proyecto.Controllers
 
         // POST: Recibe el ID desde el botón de la tabla y lo borra
         [HttpPost]
+        [Permiso(Permisos.ProveedoresGestionar)]
         public async Task<IActionResult> Eliminar(int id)
         {
             var exito = await _proveedorService.EliminarAsync(id);
@@ -105,7 +111,7 @@ namespace Proyecto.Controllers
             }
             else
             {
-                TempData["Msg"] = "No se pudo eliminar el proveedor (puede que esté asociado a otros registros).";
+                TempData["Error"] = "No se pudo eliminar el proveedor (tiene remitos asociados).";
             }
             
             return RedirectToAction(nameof(Index));

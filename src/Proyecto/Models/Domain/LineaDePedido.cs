@@ -30,5 +30,8 @@ namespace Proyecto.Models.Domain
         public int IdProducto { get; set; }
         [ForeignKey("IdProducto")]
         public virtual Producto? Producto { get; set; }
+
+        // Lotes de los que salió la mercadería (se completa al CONFIRMAR el pedido)
+        public virtual List<AsignacionLote> Asignaciones { get; set; } = new List<AsignacionLote>();
     }
 }

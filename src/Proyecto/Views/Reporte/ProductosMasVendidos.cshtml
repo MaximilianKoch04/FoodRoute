@@ -1,0 +1,51 @@
+@model List<ProductoVendidoVM>
+@{ ViewData["Title"] = "Productos más vendidos"; }
+<partial name="_Encabezado" model="@("Productos más vendidos")" />
+
+<form method="get" class="no-print card p-4 mb-5 flex flex-wrap gap-3 items-end">
+  <div><label class="label">Desde</label><input type="date" name="desde" value="@(((DateTime)ViewBag.Desde).ToString("yyyy-MM-dd"))" class="input" /></div>
+  <div><label class="label">Hasta</label><input type="date" name="hasta" value="@(((DateTime)ViewBag.Hasta).ToString("yyyy-MM-dd"))" class="input" /></div>
+  <div><label class="label">Top</label><input type="number" name="top" min="1" max="50" value="@ViewBag.Top" class="input w-24" /></div>
+  <button class="btn-primary">Generar</button>
+</form>
+
+<p class="text-sm text-slate-600 mb-4">Período: <b>@(((DateTime)ViewBag.Desde).ToString("dd/MM/yyyy"))</b> al <b>@(((DateTime)ViewBag.Hasta).ToString("dd/MM/yyyy"))</b>. Se consideran pedidos confirmados, en preparación, en reparto y entregados.</p>
+
+@if (Model.Count == 0)
+{
+  <div class="card p-10 text-center text-slate-400">No hay ventas confirmadas en el período.</div>
+}
+else
+{
+  <div class="grid lg:grid-cols-5 gap-5">
+    <div class="card p-5 lg:col-span-3"><canvas id="grafico" height="260"></canvas></div>
+    <div class="card overflow-hidden lg:col-span-2">
+      <table class="w-full">
+        <thead class="bg-slate-50"><tr><th class="th">#</th><th class="th">Producto</th><th class="th text-right">Unidades</th><th class="th text-right">Importe</th><th class="th text-right">%</th></tr></thead>
+        <tbody class="divide-y divide-slate-100">
+          @{ var totalImporte = Model.Sum(m => m.Importe); var i = 1; }
+          @foreach (var p in Model)
+          {
+            <tr><td class="td">@(i++)</td><td class="td font-medium">@p.Producto</td><td class="td text-right">@p.Cantidad</td><td class="td text-right">$ @p.Importe.ToString("N2")</td><td class="td text-right">@((totalImporte == 0 ? 0 : p.Importe * 100 / totalImporte).ToString("N1"))</td></tr>
+          }
+        </tbody>
+        <tfoot><tr class="bg-slate-50 font-semibold"><td></td><td class="td">Total</td><td class="td text-right">@Model.Sum(m => m.Cantidad)</td><td class="td text-right">$ @totalImporte.ToString("N2")</td><td class="td text-right">100</td></tr></tfoot>
+      </table>
+    </div>
+  </div>
+}
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  const datos = @Json.Serialize(Model);
+  if (datos.length && window.Chart) {
+    new Chart(document.getElementById('grafico'), {
+      type: 'bar',
+      data: { labels: datos.map(d => d.producto),
+              datasets: [{ label: 'Unidades vendidas', data: datos.map(d => d.cantidad), backgroundColor: '#16A34A', borderRadius: 4 }] },
+      options: { indexAxis: 'y', plugins: { legend: { display: false }, title: { display: true, text: 'Unidades vendidas por producto' } } }
+    });
+  }
+</script>
+}

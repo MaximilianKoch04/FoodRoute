@@ -16,6 +16,7 @@ namespace Proyecto.Models.Domain
         public int CantidadDescontada { get; set; }
         public MotivoBaja Motivo { get; set; }
         public string? Observaciones { get; set; }
+        public string? Usuario { get; set; }
 
         // Relación: De qué lote se tiró la mercadería
         public int IdLote {get;set;}

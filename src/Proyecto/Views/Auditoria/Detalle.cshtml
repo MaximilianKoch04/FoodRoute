@@ -1,0 +1,48 @@
+@using System.Text.Json
+@model Auditoria
+@{
+    ViewData["Title"] = $"Auditoría #{Model.Id}";
+    Dictionary<string, JsonElement> Leer(string? json) =>
+        string.IsNullOrEmpty(json) ? new() : (JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(json) ?? new());
+    var anteriores = Leer(Model.ValoresAnteriores);
+    var nuevos = Leer(Model.ValoresNuevos);
+    var campos = anteriores.Keys.Union(nuevos.Keys).ToList();
+    string Valor(Dictionary<string, JsonElement> d, string k) =>
+        d.TryGetValue(k, out var v) ? (v.ValueKind == JsonValueKind.Null ? "(vacío)" : v.ToString()) : "";
+}
+<div class="mb-6">
+  <a href="javascript:history.back()" class="no-print text-sm text-slate-500 hover:text-slate-800">← Volver</a>
+  <h1 class="titulo mt-1">Registro de auditoría #@Model.Id</h1>
+</div>
+
+<div class="card p-5 mb-5 grid md:grid-cols-3 gap-4 text-sm">
+  <div><p class="text-slate-500">Fecha y hora</p><p class="font-semibold">@Model.Fecha.ToString("dd/MM/yyyy HH:mm:ss")</p></div>
+  <div><p class="text-slate-500">Usuario</p><p class="font-semibold">@Model.Usuario</p></div>
+  <div><p class="text-slate-500">IP</p><p class="font-semibold">@(Model.DireccionIp ?? "-")</p></div>
+  <div><p class="text-slate-500">Acción</p><p class="font-semibold">@Model.Accion</p></div>
+  <div><p class="text-slate-500">Entidad</p><p class="font-semibold">@Model.Entidad</p></div>
+  <div><p class="text-slate-500">Id del registro</p><p class="font-semibold">@Model.EntidadId</p></div>
+  @if (!string.IsNullOrEmpty(Model.Detalle)) { <div class="md:col-span-3"><p class="text-slate-500">Detalle</p><p>@Model.Detalle</p></div> }
+</div>
+
+@if (campos.Count > 0)
+{
+  <div class="card overflow-hidden">
+    <table class="w-full">
+      <thead class="bg-slate-50"><tr><th class="th">Campo</th><th class="th">Valor original</th><th class="th">Valor nuevo</th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        @foreach (var c in campos)
+        {
+          var antes = Valor(anteriores, c);
+          var despues = Valor(nuevos, c);
+          var cambio = Model.Accion == "Modificacion" && antes != despues;
+          <tr class="@(cambio ? "bg-amber-50/50" : "")">
+            <td class="td font-medium">@c</td>
+            <td class="td @(cambio ? "text-red-700 line-through" : "")">@antes</td>
+            <td class="td @(cambio ? "text-emerald-700 font-semibold" : "")">@despues</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+}

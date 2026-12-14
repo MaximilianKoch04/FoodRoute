@@ -26,6 +26,19 @@ namespace Proyecto.Models.Domain
         
         public MediosDePago FormaPago { get; set; } // forma_pago
 
+        public DateTime? FechaConfirmacion { get; set; }
+        public DateTime? FechaEntregaReal { get; set; }
+
+        // RN-05: documento de ruteo obligatorio para pasar a EN_REPARTO
+        [MaxLength(50)]
+        public string? HojaDeRuta { get; set; }
+
+        [MaxLength(300)]
+        public string? MotivoCancelacion { get; set; }
+
+        [MaxLength(500)]
+        public string? Observaciones { get; set; }
+
         // --- RELACIONES (Foreign Keys) ---
 
         // Relación con el Cliente (1 Pedido pertenece a 1 Cliente)

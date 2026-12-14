@@ -1,0 +1,12 @@
+@if (TempData["Msg"] != null)
+{
+    <div class="no-print mb-5 p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-medium">@TempData["Msg"]</div>
+}
+@if (TempData["Error"] != null)
+{
+    <div class="no-print mb-5 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm font-medium">@TempData["Error"]</div>
+}
+@if (ViewBag.Error != null)
+{
+    <div class="no-print mb-5 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm font-medium">@ViewBag.Error</div>
+}

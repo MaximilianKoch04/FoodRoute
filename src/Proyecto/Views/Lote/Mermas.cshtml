@@ -1,0 +1,26 @@
+@model List<BajaPorMerma>
+@{ ViewData["Title"] = "Historial de mermas"; }
+<div class="mb-6 flex items-center justify-between">
+  <div><h1 class="titulo">Historial de mermas</h1><p class="subtitulo">Bajas de stock por rotura, vencimiento, mala calidad o extravío</p></div>
+  <a asp-action="Index" class="btn-secondary">Volver a lotes</a>
+</div>
+<div class="card overflow-hidden">
+  <table class="w-full">
+    <thead class="bg-slate-50 border-b border-slate-200"><tr><th class="th">Fecha</th><th class="th">Lote</th><th class="th">Producto</th><th class="th text-right">Cantidad</th><th class="th">Motivo</th><th class="th">Usuario</th><th class="th">Observaciones</th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+      @if (Model.Count == 0) { <tr><td colspan="7" class="td text-center text-slate-400 py-8">Sin bajas registradas.</td></tr> }
+      @foreach (var b in Model)
+      {
+        <tr>
+          <td class="td">@b.FechaBaja.ToString("dd/MM/yyyy HH:mm")</td>
+          <td class="td">@b.Lote?.CodigoLote</td>
+          <td class="td">@b.Lote?.Producto.Nombre</td>
+          <td class="td text-right">@b.CantidadDescontada</td>
+          <td class="td">@ReporteService.NombreMotivo(b.Motivo)</td>
+          <td class="td">@b.Usuario</td>
+          <td class="td text-slate-500">@b.Observaciones</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

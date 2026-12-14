@@ -53,6 +53,37 @@ namespace Proyecto.Models.Domain
             builder.Entity<Producto>()
                 .Property(p => p.PrecioBase)
                 .HasColumnType("decimal(18,2)");
+
+            // --- Módulo de Pedidos ---
+            // No se puede borrar un cliente que tiene pedidos (antes era Cascade y borraba el historial).
+            builder.Entity<Pedido>()
+                .HasOne(p => p.Cliente)
+                .WithMany(c => c.Pedidos)
+                .HasForeignKey(p => p.ClienteId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // No se puede borrar un producto que figura en pedidos.
+            builder.Entity<LineaDePedido>()
+                .HasOne(l => l.Producto)
+                .WithMany()
+                .HasForeignKey(l => l.IdProducto)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            builder.Entity<AsignacionLote>()
+                .HasOne(a => a.LineaDePedido)
+                .WithMany(l => l.Asignaciones)
+                .HasForeignKey(a => a.LineaDePedidoId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            builder.Entity<AsignacionLote>()
+                .HasOne(a => a.Lote)
+                .WithMany()
+                .HasForeignKey(a => a.IdLote)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            // --- Auditoría ---
+            builder.Entity<Auditoria>().HasIndex(a => new { a.Entidad, a.EntidadId });
+            builder.Entity<Auditoria>().HasIndex(a => a.Fecha);
         }
 
 
@@ -70,5 +101,7 @@ namespace Proyecto.Models.Domain
         public DbSet<LineaDePedido> LineasDePedido { get; set; }
 
         public DbSet<Cliente> Clientes { get; set; }
+        public DbSet<AsignacionLote> AsignacionesLote { get; set; }
+        public DbSet<Auditoria> Auditorias { get; set; }
     }
 }

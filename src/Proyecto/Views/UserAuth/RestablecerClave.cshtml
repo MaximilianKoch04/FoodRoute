@@ -1,0 +1,25 @@
+@model RestablecerClaveVM
+@{
+    Layout = "_LayoutPublico";
+    ViewData["Title"] = "Nueva contraseña";
+}
+<div class="text-center mb-6">
+  <h1 class="text-2xl font-semibold text-gray-900">Elegí una nueva contraseña</h1>
+  <p class="text-gray-500 text-xs mt-2">Mínimo 8 caracteres, con una mayúscula, una minúscula y un número.</p>
+</div>
+<partial name="_ErroresModelo" />
+<form asp-action="RestablecerClave" method="post" class="flex flex-col gap-4">
+  <input type="hidden" asp-for="Email" />
+  <input type="hidden" asp-for="Token" />
+  <div>
+    <label asp-for="ClaveNueva" class="text-sm font-medium">Nueva contraseña</label>
+    <input asp-for="ClaveNueva" class="w-full mt-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm" />
+    <span asp-validation-for="ClaveNueva" class="text-xs text-red-600"></span>
+  </div>
+  <div>
+    <label asp-for="ConfirmarClave" class="text-sm font-medium">Repetir contraseña</label>
+    <input asp-for="ConfirmarClave" class="w-full mt-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm" />
+    <span asp-validation-for="ConfirmarClave" class="text-xs text-red-600"></span>
+  </div>
+  <button type="submit" class="w-full rounded-lg bg-emerald-600 py-2.5 text-sm font-medium text-white hover:bg-emerald-700">Guardar contraseña</button>
+</form>

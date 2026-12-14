@@ -1,0 +1,13 @@
+@model Proyecto.Models.Enums.EstadoPedido
+@{
+    var clase = Model switch
+    {
+        EstadoPedido.PENDIENTE => "bg-amber-100 text-amber-800",
+        EstadoPedido.CONFIRMADO => "bg-sky-100 text-sky-800",
+        EstadoPedido.EN_PREPARACION => "bg-indigo-100 text-indigo-800",
+        EstadoPedido.EN_REPARTO => "bg-violet-100 text-violet-800",
+        EstadoPedido.ENTREGADO => "bg-emerald-100 text-emerald-800",
+        _ => "bg-slate-200 text-slate-600"
+    };
+}
+<span class="px-2 py-0.5 inline-flex text-xs font-semibold rounded-full @clase">@Model.ToString().Replace("_", " ")</span>

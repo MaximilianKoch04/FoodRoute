@@ -1,0 +1,59 @@
+@model List<MermaMotivoVM>
+@{ ViewData["Title"] = "Merma y productos críticos"; var criticos = (List<ProductoCriticoVM>)ViewBag.Criticos; }
+<partial name="_Encabezado" model="@("Merma por motivo y productos críticos")" />
+
+<form method="get" class="no-print card p-4 mb-5 flex flex-wrap gap-3 items-end">
+  <div><label class="label">Desde</label><input type="date" name="desde" value="@(((DateTime)ViewBag.Desde).ToString("yyyy-MM-dd"))" class="input" /></div>
+  <div><label class="label">Hasta</label><input type="date" name="hasta" value="@(((DateTime)ViewBag.Hasta).ToString("yyyy-MM-dd"))" class="input" /></div>
+  <button class="btn-primary">Generar</button>
+</form>
+
+<div class="grid lg:grid-cols-2 gap-5 mb-6">
+  <div class="card p-5">
+    <h2 class="font-semibold text-slate-800 mb-3">Valor perdido por motivo</h2>
+    @if (Model.Count == 0) { <p class="text-slate-400 text-sm py-10 text-center">Sin bajas en el período.</p> }
+    else { <canvas id="grafico" height="220"></canvas> }
+  </div>
+  <div class="card overflow-hidden">
+    <table class="w-full">
+      <thead class="bg-slate-50"><tr><th class="th">Motivo</th><th class="th text-right">Unidades</th><th class="th text-right">Valor perdido</th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        @foreach (var m in Model) { <tr><td class="td">@m.Motivo</td><td class="td text-right">@m.Cantidad</td><td class="td text-right">$ @m.ValorPerdido.ToString("N2")</td></tr> }
+      </tbody>
+      <tfoot><tr class="bg-slate-50 font-semibold"><td class="td">Total</td><td class="td text-right">@Model.Sum(m => m.Cantidad)</td><td class="td text-right">$ @Model.Sum(m => m.ValorPerdido).ToString("N2")</td></tr></tfoot>
+    </table>
+  </div>
+</div>
+
+<div class="card overflow-hidden">
+  <div class="px-5 py-4 border-b border-slate-100"><h2 class="font-semibold text-slate-800">Productos críticos (bajo stock mínimo o con lotes por vencer)</h2></div>
+  <table class="w-full">
+    <thead class="bg-slate-50"><tr><th class="th">Producto</th><th class="th text-right">Stock</th><th class="th text-right">Mínimo</th><th class="th text-right">Lotes por vencer</th><th class="th">Próximo vencimiento</th><th class="th">Acción sugerida</th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+      @if (criticos.Count == 0) { <tr><td colspan="6" class="td text-center text-slate-400 py-6">No hay productos críticos.</td></tr> }
+      @foreach (var c in criticos)
+      {
+        <tr>
+          <td class="td font-medium">@c.Producto</td>
+          <td class="td text-right @(c.Stock <= c.StockMinimo ? "text-red-600 font-semibold" : "")">@c.Stock</td>
+          <td class="td text-right">@c.StockMinimo</td>
+          <td class="td text-right">@c.LotesPorVencer</td>
+          <td class="td">@(c.ProximoVencimiento?.ToString("dd/MM/yyyy") ?? "-")</td>
+          <td class="td text-xs">@(c.Stock <= c.StockMinimo ? "Reponer stock" : "")@(c.Stock <= c.StockMinimo && c.LotesPorVencer > 0 ? " · " : "")@(c.LotesPorVencer > 0 ? "Promocionar / priorizar venta" : "")</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  const d = @Json.Serialize(Model);
+  if (d.length && window.Chart) new Chart(document.getElementById('grafico'), {
+    type: 'doughnut',
+    data: { labels: d.map(x => x.motivo), datasets: [{ data: d.map(x => x.valorPerdido), backgroundColor: ['#DC2626', '#F59E0B', '#6366F1', '#64748B'] }] },
+    options: { plugins: { legend: { position: 'bottom' } } }
+  });
+</script>
+}

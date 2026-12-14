@@ -1,185 +1,152 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
-using Proyecto.Models.Emuns;
-using Proyecto.Models.Domain;
 using Microsoft.EntityFrameworkCore;
-
+using Proyecto.Models.Emuns;
+using Proyecto.Models.Enums;
+using Proyecto.Security;
+using Proyecto.Services;
+using Proyecto.Strategies;
 
 namespace Proyecto.Models.Domain
 {
-    public class LoadDataBase
+    public static class LoadDataBase
     {
-        public static async Task CargarDatos(DBContext context, 
-                                            UserManager<ApplicationUser> usuarioManager, 
-                                            RoleManager<IdentityRole> roleManager)
+        public const string GrupoAdministrador = "Administrador";
+        public const string GrupoVendedor = "Vendedor";
+        public const string GrupoDeposito = "Encargado de Depósito";
+
+        /// <summary>Permisos con los que nace cada grupo predefinido (luego el administrador los puede cambiar).</summary>
+        public static readonly Dictionary<string, string[]> PermisosIniciales = new()
         {
-
-        
-        string? roleAdmin = "Admin";
-string? roleVendedor = "Vendedor";
-string? roleUsuario = "Usuario";
-            
-        if (!await roleManager.RoleExistsAsync(roleAdmin))
-        await roleManager.CreateAsync(new IdentityRole(roleAdmin));
-
-        if (!await roleManager.RoleExistsAsync(roleVendedor))
-        await roleManager.CreateAsync(new IdentityRole(roleVendedor));
-
-        if (!await roleManager.RoleExistsAsync(roleUsuario))
-        await roleManager.CreateAsync(new IdentityRole(roleUsuario));
-
-        if (!usuarioManager.Users.Any())
-        {
-            var usuario = new ApplicationUser
+            [GrupoAdministrador] = CatalogoPermisos.TodasLasPatentes().Select(p => p.Codigo).ToArray(),
+            [GrupoVendedor] = new[]
             {
-                Nombre_completo = "Maximiliano Koch",
-                UserName = "Maxi.Koch",
-                Email = "maxi.koch@gmail.com",
-                EmailConfirmed = true,
-            };
-
-           var resultado = await usuarioManager.CreateAsync(usuario, "Admin2468$");
-            if (resultado.Succeeded)
+                Permisos.PedidosVer, Permisos.PedidosCrear, Permisos.PedidosModificar,
+                Permisos.PedidosConfirmar, Permisos.PedidosCancelar,
+                Permisos.ClientesVer, Permisos.ClientesGestionar,
+                Permisos.ProductosVer, Permisos.InventarioVer, Permisos.ReportesVer
+            },
+            [GrupoDeposito] = new[]
             {
-                await usuarioManager.AddToRoleAsync(usuario, roleAdmin);
+                Permisos.PedidosVer, Permisos.PedidosActualizarEstado,
+                Permisos.ProductosVer, Permisos.InventarioVer, Permisos.InventarioIngresar, Permisos.InventarioBaja,
+                Permisos.ProveedoresVer
             }
-        }
+        };
 
-        if (!context.Proveedores.Any())
+        public static async Task CargarDatos(DBContext context,
+                                             UserManager<ApplicationUser> usuarioManager,
+                                             RoleManager<IdentityRole> roleManager,
+                                             IPermisoService permisoService,
+                                             IInventarioService inventario)
         {
-            
-            var proveedor1 = new Proveedor
+            // ===== 1. GRUPOS (roles) Y SUS PERMISOS =====
+            // Compatibilidad con bases creadas con la versión anterior ("Admin" / "Usuario").
+            await RenombrarGrupoAsync(roleManager, "Admin", GrupoAdministrador);
+            await RenombrarGrupoAsync(roleManager, "Usuario", GrupoDeposito);
+
+            foreach (var (grupo, permisos) in PermisosIniciales)
             {
-                Nombre = "Lautaro Berca",
-                RazonSocial = "Huerta El Sol S.R.L.",
-                Cuit = "20-12345678-9",
-                Telefono = "3415453617"
-            };
+                var rol = await roleManager.FindByNameAsync(grupo);
+                if (rol == null)
+                {
+                    rol = new IdentityRole(grupo);
+                    await roleManager.CreateAsync(rol);
+                }
 
-            var proveedor2 = new Proveedor
+                var actuales = await permisoService.ObtenerPermisosDeGrupoAsync(rol.Id);
+
+                // El Administrador siempre conserva todos los permisos (evita quedar sin acceso a Seguridad).
+                // Los demás grupos sólo se inicializan la primera vez.
+                if (grupo == GrupoAdministrador || actuales.Count == 0)
+                {
+                    await permisoService.AsignarPermisosAGrupoAsync(rol.Id,
+                        grupo == GrupoAdministrador ? permisos.Union(actuales) : permisos);
+                }
+            }
+
+            // ===== 2. USUARIO ADMINISTRADOR INICIAL =====
+            if (!usuarioManager.Users.Any())
             {
-                Nombre = "Juan Cruz Bocadi",
-                RazonSocial = "Granja La Orgánica S.A.",
-                Cuit = "20-98765432-1",
-                Telefono = "3415894267"
-            };
+                var usuario = new ApplicationUser
+                {
+                    Nombre_completo = "Maximiliano Koch",
+                    UserName = "Maxi.Koch",
+                    Email = "maxi.koch@gmail.com",
+                    EmailConfirmed = true,
+                };
 
-            
-            var proveedor3 = new Proveedor
+                var resultado = await usuarioManager.CreateAsync(usuario, "Admin2468$");
+                if (resultado.Succeeded)
+                {
+                    await usuarioManager.AddToRoleAsync(usuario, GrupoAdministrador);
+                }
+            }
+
+            // ===== 3. PROVEEDORES =====
+            if (!context.Proveedores.Any())
             {
-                Nombre = "Pedro Lopez",
-                RazonSocial = "Granja del Sol",
-                Cuit = "20-73335367-1",
-                Telefono = "3414623589"
-            };
+                context.Proveedores.AddRange(
+                    new Proveedor { Nombre = "Lautaro Berca", RazonSocial = "Huerta El Sol S.R.L.", Cuit = "20-12345678-9", Telefono = "3415453617" },
+                    new Proveedor { Nombre = "Juan Cruz Bocadi", RazonSocial = "Granja La Orgánica S.A.", Cuit = "20-98765432-1", Telefono = "3415894267" },
+                    new Proveedor { Nombre = "Pedro Lopez", RazonSocial = "Granja del Sol", Cuit = "20-73335367-1", Telefono = "3414623589" },
+                    new Proveedor { Nombre = "Carlos López", RazonSocial = "Verduras Del Sur", Cuit = "20-73335368-5", Telefono = "3414624589" });
+                await context.SaveChangesAsync();
+            }
 
-            var proveedor4 = new Proveedor
+            // ===== 4. PRODUCTOS (el stock arranca en 0: lo dan los lotes) =====
+            if (!context.Productos.Any())
             {
-                Nombre = "Carlos López",
-                RazonSocial = "Verduras Del Sur",
-                Cuit = "20-73335367-1",
-                Telefono = "3414624589"
-            };
+                context.Productos.AddRange(
+                    new Producto { Nombre = "Lechuga", Categoria = "Verduras de hoja", PrecioBase = 50.00m, RequiereFrio = false, StockMinimo = 30 },
+                    new Producto { Nombre = "Tomate", Categoria = "Hortalizas", PrecioBase = 80.00m, RequiereFrio = false, StockMinimo = 40 },
+                    new Producto { Nombre = "Zanahoria", Categoria = "Hortalizas", PrecioBase = 40.00m, RequiereFrio = false, StockMinimo = 40 },
+                    new Producto { Nombre = "Milanesas Soja", Categoria = "Elaborados", PrecioBase = 120.00m, RequiereFrio = true, StockMinimo = 10 });
+                await context.SaveChangesAsync();
+            }
 
-            await context.Proveedores.AddRangeAsync(proveedor1, proveedor2, proveedor3, proveedor4);
-
-            await context.SaveChangesAsync(); 
-            
-        }
-
-        if (!context.Productos.Any())
-        {
-            var producto1 = new Producto
-            {
-                Nombre = "Lechuga",
-                PrecioBase = 50.00m,
-                StockFisicoTotal = 100,
-                RequiereFrio = false
-            };
-
-            var producto2 = new Producto
-            {
-                Nombre = "Tomate",
-                PrecioBase = 80.00m,
-                StockFisicoTotal = 150,
-                RequiereFrio = false
-            };
-
-            var producto3 = new Producto
-            {
-                Nombre = "Zanahoria",
-                PrecioBase = 40.00m,
-                StockFisicoTotal = 200,
-                RequiereFrio = false
-            };
-
-            var producto4 = new Producto
-            {
-                Nombre = "Milanesas Soja",
-                PrecioBase = 120.00m,
-                StockFisicoTotal = 50,
-                RequiereFrio = true
-            };
-
-            await context.Productos.AddRangeAsync(producto1, producto2, producto3, producto4);
-
-            await context.SaveChangesAsync(); 
-        }
-
-        // ===== 3. CARGA DE LOTES (Segunda Pasada para el algoritmo FEFO) =====
+            // ===== 5. LOTES (para el algoritmo FEFO) =====
             if (!context.Lotes.Any())
             {
-                // 1. Vamos a buscar los productos que guardaste en la primera pasada
                 var productoLechuga = context.Productos.FirstOrDefault(p => p.Nombre == "Lechuga");
                 var productoTomate = context.Productos.FirstOrDefault(p => p.Nombre == "Tomate");
                 var productoMilanesa = context.Productos.FirstOrDefault(p => p.Nombre == "Milanesas Soja");
 
-                // 2. Verificamos que los haya encontrado para que no explote nada
                 if (productoTomate != null && productoLechuga != null && productoMilanesa != null)
                 {
-                    var lote1 = new Lote
-                    {
-                        CodigoLote = "LOT-TOM-001",
-                        Producto = productoTomate, 
-                        StockActualLote = 150,
-                        FechaIngreso = DateTime.Now.AddDays(-2),
-                        // Fecha para que salga VERDE en tu Dashboard (Vigente)
-                        FechaVencimiento = DateTime.Now.AddDays(15), 
-                        Estado = EstadoLote.Disponible
-                    };
-
-                    var lote2 = new Lote
-                    {
-                        CodigoLote = "LOT-LEC-045",
-                        Producto = productoLechuga,
-                        StockActualLote = 50,
-                        FechaIngreso = DateTime.Now.AddDays(-5),
-                        // Fecha para que salga AMARILLO en tu Dashboard (Próximo a vencer)
-                        FechaVencimiento = DateTime.Now.AddDays(2), 
-                        Estado = EstadoLote.ProximoAVencer
-                    };
-
-                    var lote3 = new Lote
-                    {
-                        CodigoLote = "LOT-MIL-089",
-                        Producto = productoMilanesa,
-                        StockActualLote = 20,
-                        FechaIngreso = DateTime.Now.AddDays(-30),
-                        // Fecha para que salga ROJO en tu Dashboard (Vencido)
-                        FechaVencimiento = DateTime.Now.AddDays(-1), 
-                        Estado = EstadoLote.Vencido
-                    };
-
-                    context.Lotes.AddRange(lote1, lote2, lote3);
-                    await context.SaveChangesAsync(); 
+                    context.Lotes.AddRange(
+                        new Lote { CodigoLote = "LOT-TOM-001", Producto = productoTomate, StockActualLote = 150, FechaIngreso = DateTime.Now.AddDays(-2), FechaVencimiento = DateTime.Today.AddDays(25), Estado = EstadoLote.Disponible },
+                        new Lote { CodigoLote = "LOT-TOM-002", Producto = productoTomate, StockActualLote = 60, FechaIngreso = DateTime.Now.AddDays(-6), FechaVencimiento = DateTime.Today.AddDays(10), Estado = EstadoLote.Disponible },
+                        new Lote { CodigoLote = "LOT-LEC-045", Producto = productoLechuga, StockActualLote = 50, FechaIngreso = DateTime.Now.AddDays(-5), FechaVencimiento = DateTime.Today.AddDays(2), Estado = EstadoLote.Disponible },
+                        new Lote { CodigoLote = "LOT-MIL-089", Producto = productoMilanesa, StockActualLote = 20, FechaIngreso = DateTime.Now.AddDays(-30), FechaVencimiento = DateTime.Today.AddDays(-1), Estado = EstadoLote.Disponible },
+                        new Lote { CodigoLote = "LOT-MIL-090", Producto = productoMilanesa, StockActualLote = 40, FechaIngreso = DateTime.Now.AddDays(-1), FechaVencimiento = DateTime.Today.AddDays(30), Estado = EstadoLote.Disponible });
+                    await context.SaveChangesAsync();
                 }
             }
 
+            // ===== 6. CLIENTES =====
+            if (!context.Clientes.Any())
+            {
+                context.Clientes.AddRange(
+                    new Cliente { RazonSocial = "Almacén Natural Rosario", Cuit = "30-71234567-8", Telefono = "3414001122", DireccionEntrega = "Bv. Oroño 1234, Rosario", EstadoCuenta = EstadoCliente.ACTIVO },
+                    new Cliente { RazonSocial = "Dietética Vida Verde", Cuit = "30-70987654-3", Telefono = "3414556677", DireccionEntrega = "Córdoba 2500, Rosario", EstadoCuenta = EstadoCliente.ACTIVO },
+                    new Cliente { RazonSocial = "Restaurante La Huerta", Cuit = "30-71555444-1", Telefono = "3414889900", DireccionEntrega = "Pellegrini 900, Rosario", EstadoCuenta = EstadoCliente.DEUDOR });
+                await context.SaveChangesAsync();
+            }
 
+            // ===== 7. CONSISTENCIA DE INVENTARIO =====
+            // Estado de cada lote según su vencimiento (Factory + Strategy) y stock total por producto.
+            await inventario.ActualizarEstadosLotesAsync();
+            await inventario.RecalcularStockAsync(await context.Productos.Select(p => p.IdProducto).ToListAsync());
+        }
 
-           
-            
-}   } }
+        private static async Task RenombrarGrupoAsync(RoleManager<IdentityRole> roleManager, string viejo, string nuevo)
+        {
+            var rol = await roleManager.FindByNameAsync(viejo);
+            if (rol != null && await roleManager.FindByNameAsync(nuevo) == null)
+            {
+                await roleManager.SetRoleNameAsync(rol, nuevo);
+                await roleManager.UpdateAsync(rol);
+            }
+        }
+    }
+}

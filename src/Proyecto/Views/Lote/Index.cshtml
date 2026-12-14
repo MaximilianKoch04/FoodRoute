@@ -1,0 +1,57 @@
+@model List<Lote>
+@{
+    ViewData["Title"] = "Lotes y stock";
+    var permisos = await PermisoService.ObtenerPermisosAsync(User);
+    EstadoLote? estado = ViewBag.Estado;
+}
+<div class="mb-6 flex items-center justify-between">
+  <div>
+    <h1 class="titulo">Lotes y stock</h1>
+    <p class="subtitulo">Ordenados por vencimiento (FEFO). El estado se calcula con el patrón Strategy según el tipo de producto.</p>
+  </div>
+  <div class="flex gap-2">
+    <a asp-action="Mermas" class="btn-secondary">Historial de mermas</a>
+    @if (permisos.Contains(Permisos.InventarioIngresar)) { <a asp-action="Crear" class="btn-primary">+ Ingreso de mercadería</a> }
+  </div>
+</div>
+
+<form method="get" class="card p-4 mb-4 flex flex-wrap gap-3 items-end">
+  <div><label class="label">Producto</label><select name="productoId" asp-items="ViewBag.Productos" class="input"><option value="">Todos</option></select></div>
+  <div><label class="label">Estado</label>
+    <select name="estado" class="input">
+      <option value="">Con stock</option>
+      @foreach (var e in Enum.GetValues<EstadoLote>())
+      {
+        <option value="@e" selected="@(estado == e)">@e</option>
+      }
+    </select>
+  </div>
+  <label class="flex items-center gap-2 text-sm pb-2"><input type="checkbox" name="verAgotados" value="true" checked="@((bool)ViewBag.VerAgotados)" /> incluir agotados</label>
+  <button class="btn-secondary">Filtrar</button>
+</form>
+
+<div class="card overflow-hidden">
+  <table class="w-full">
+    <thead class="bg-slate-50 border-b border-slate-200"><tr><th class="th">Lote</th><th class="th">Producto</th><th class="th">Ingreso</th><th class="th">Vencimiento</th><th class="th text-right">Stock</th><th class="th">Estado</th><th class="th"></th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+      @if (Model.Count == 0) { <tr><td colspan="7" class="td text-center text-slate-400 py-8">Sin lotes para mostrar.</td></tr> }
+      @foreach (var l in Model)
+      {
+        <tr class="hover:bg-slate-50">
+          <td class="td font-medium">@l.CodigoLote</td>
+          <td class="td">@l.Producto.Nombre</td>
+          <td class="td">@l.FechaIngreso.ToString("dd/MM/yyyy")</td>
+          <td class="td">@l.FechaVencimiento.ToString("dd/MM/yyyy")</td>
+          <td class="td text-right font-semibold">@l.StockActualLote</td>
+          <td class="td"><partial name="_EstadoLote" model="l.Estado" /></td>
+          <td class="td text-right">
+            @if (permisos.Contains(Permisos.InventarioBaja) && l.StockActualLote > 0)
+            {
+              <a asp-action="Baja" asp-route-id="@l.IdLote" class="btn-sm btn bg-red-50 text-red-700 hover:bg-red-100">Registrar baja / merma</a>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

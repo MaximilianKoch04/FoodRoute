@@ -1,69 +1,55 @@
-@using Proyecto.Models.Domain
 @model IEnumerable<Cliente>
-
 @{
-    Layout = "_Layout";
-    ViewData["Title"] = "Gestión de Clientes";
+    ViewData["Title"] = "Clientes";
+    var permisos = await PermisoService.ObtenerPermisosAsync(User);
+    var gestiona = permisos.Contains(Permisos.ClientesGestionar);
 }
+<div class="mb-6 flex items-center justify-between">
+  <div><h1 class="titulo">Clientes</h1><p class="subtitulo">Cartera de clientes y estado de cuenta</p></div>
+  @if (gestiona) { <a asp-action="Crear" class="btn-primary">+ Nuevo cliente</a> }
+</div>
 
-<main class="flex-1 overflow-y-auto p-6">
-    <div class="mb-6 flex items-center justify-between">
-        <div>
-            <h1 class="text-2xl font-bold text-slate-800 tracking-tight">Clientes</h1>
-            <p class="text-sm text-slate-500 mt-1">Directorio de clientes y estado de cuentas</p>
-        </div>
-        
-        <a href="/Cliente/Crear" class="inline-flex items-center gap-2 bg-brand hover:bg-emerald-700 text-white px-4 py-2.5 rounded-lg font-medium transition-colors shadow-sm">
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" /></svg>
-            Nuevo Cliente
-        </a>
-    </div>
+<form method="get" class="mb-4 flex gap-2 max-w-md">
+  <input name="buscar" value="@ViewBag.Buscar" placeholder="Buscar por razón social o CUIT" class="input" />
+  <button class="btn-secondary">Buscar</button>
+</form>
 
-    @if (TempData["Msg"] != null)
-    {
-        <div class="mb-6 p-4 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-medium">
-            @TempData["Msg"]
-        </div>
-    }
-
-    <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="overflow-x-auto">
-            <table class="w-full text-left">
-                <thead>
-                    <tr class="bg-slate-50/80 border-b border-slate-200">
-                        <th class="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Razón Social</th>
-                        <th class="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">CUIT</th>
-                        <th class="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Dirección</th>
-                        <th class="px-6 py-4 text-xs font-semibold text-slate-500 uppercase">Estado</th>
-                        <th class="px-6 py-4 text-xs font-semibold text-slate-500 uppercase text-right">Acciones</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-200">
-                    @foreach (var cliente in Model)
-                    {
-                        <tr class="hover:bg-slate-50 transition-colors">
-                            <td class="px-6 py-4 text-sm font-semibold text-slate-800">@cliente.RazonSocial</td>
-                            <td class="px-6 py-4 text-sm text-slate-600">@cliente.Cuit</td>
-                            <td class="px-6 py-4 text-sm text-slate-500">@cliente.DireccionEntrega</td>
-                            <td class="px-6 py-4 text-sm font-medium">
-                                @if (cliente.EstadoCuenta.ToString() == "ACTIVO") {
-                                    <span class="bg-emerald-100 text-emerald-700 px-2 py-1 rounded text-xs">ACTIVO</span>
-                                } else if (cliente.EstadoCuenta.ToString() == "DEUDOR") {
-                                    <span class="bg-red-100 text-red-700 px-2 py-1 rounded text-xs">DEUDOR</span>
-                                } else {
-                                    <span class="bg-slate-100 text-slate-700 px-2 py-1 rounded text-xs">INACTIVO</span>
-                                }
-                            </td>
-                            <td class="px-6 py-4 text-right space-x-2">
-                                <a href="/Cliente/Editar/@cliente.Idcliente" class="inline-block px-3 py-1.5 bg-amber-50 text-amber-600 hover:bg-amber-100 rounded-md text-sm font-medium transition-colors">Editar</a>
-                                <form asp-action="Eliminar" asp-route-id="@cliente.Idcliente" method="post" class="inline-block" onsubmit="return confirm('¿Eliminar este cliente?');">
-                                    <button type="submit" class="px-3 py-1.5 bg-red-50 text-red-600 hover:bg-red-100 rounded-md text-sm font-medium transition-colors">Borrar</button>
-                                </form>
-                            </td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    </div>
-</main>
+<div class="card overflow-hidden">
+  <table class="w-full">
+    <thead class="bg-slate-50 border-b border-slate-200">
+      <tr><th class="th">Razón social</th><th class="th">CUIT</th><th class="th">Teléfono</th><th class="th">Dirección</th><th class="th">Estado</th><th class="th text-right">Acciones</th></tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      @foreach (var c in Model)
+      {
+        <tr class="hover:bg-slate-50">
+          <td class="td font-semibold text-slate-800">@c.RazonSocial</td>
+          <td class="td">@c.Cuit</td>
+          <td class="td">@c.Telefono</td>
+          <td class="td text-slate-500">@c.DireccionEntrega</td>
+          <td class="td">
+            @switch (c.EstadoCuenta)
+            {
+              case EstadoCliente.ACTIVO: <span class="bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded text-xs font-semibold">ACTIVO</span> break;
+              case EstadoCliente.DEUDOR: <span class="bg-red-100 text-red-700 px-2 py-0.5 rounded text-xs font-semibold">DEUDOR</span> break;
+              default: <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded text-xs font-semibold">INACTIVO</span> break;
+            }
+          </td>
+          <td class="td text-right whitespace-nowrap">
+            @if (permisos.Contains(Permisos.PedidosCrear) && c.EstadoCuenta == EstadoCliente.ACTIVO)
+            {
+              <a asp-controller="Pedido" asp-action="Crear" asp-route-clienteId="@c.Idcliente" class="btn-sm btn bg-emerald-50 text-emerald-700 hover:bg-emerald-100">+ Pedido</a>
+            }
+            @if (gestiona)
+            {
+              <a asp-action="Editar" asp-route-id="@c.Idcliente" class="btn-sm btn bg-amber-50 text-amber-700 hover:bg-amber-100">Editar</a>
+              <form asp-action="Eliminar" asp-route-id="@c.Idcliente" method="post" class="inline" onsubmit="return confirm('¿Eliminar este cliente?');">
+                <button class="btn-sm btn bg-red-50 text-red-700 hover:bg-red-100">Borrar</button>
+              </form>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

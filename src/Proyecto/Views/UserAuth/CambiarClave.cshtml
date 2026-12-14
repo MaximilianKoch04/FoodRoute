@@ -1,0 +1,13 @@
+@model CambiarClaveVM
+@{ ViewData["Title"] = "Cambiar contraseña"; }
+<div class="max-w-lg mx-auto card p-8">
+  <h1 class="titulo">Cambiar contraseña</h1>
+  <p class="subtitulo mb-6">Mínimo 8 caracteres, con una mayúscula, una minúscula y un número.</p>
+  <partial name="_ErroresModelo" />
+  <form asp-action="CambiarClave" method="post" class="space-y-4">
+    <div><label class="label" asp-for="ClaveActual">Contraseña actual</label><input asp-for="ClaveActual" class="input" /><span asp-validation-for="ClaveActual" class="field-error"></span></div>
+    <div><label class="label" asp-for="ClaveNueva">Nueva contraseña</label><input asp-for="ClaveNueva" class="input" /><span asp-validation-for="ClaveNueva" class="field-error"></span></div>
+    <div><label class="label" asp-for="ConfirmarClave">Repetir nueva contraseña</label><input asp-for="ConfirmarClave" class="input" /><span asp-validation-for="ConfirmarClave" class="field-error"></span></div>
+    <div class="flex gap-3 pt-2"><button class="btn-primary">Guardar</button><a asp-controller="Home" asp-action="Index" class="btn-secondary">Cancelar</a></div>
+  </form>
+</div>

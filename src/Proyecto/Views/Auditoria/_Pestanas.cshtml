@@ -1,0 +1,5 @@
+@{ var accion = ViewContext.RouteData.Values["action"]?.ToString(); }
+<div class="no-print flex gap-2 mb-5 border-b border-slate-200">
+  <a asp-action="Index" class="px-4 py-2 text-sm font-medium border-b-2 @(accion == "Index" ? "border-brand text-slate-900" : "border-transparent text-slate-500")">Trazabilidad de datos</a>
+  <a asp-action="Sesiones" class="px-4 py-2 text-sm font-medium border-b-2 @(accion == "Sesiones" ? "border-brand text-slate-900" : "border-transparent text-slate-500")">Inicios y cierres de sesión</a>
+</div>

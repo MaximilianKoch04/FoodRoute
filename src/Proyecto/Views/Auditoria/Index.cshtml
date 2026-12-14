@@ -1,0 +1,53 @@
+@model List<Auditoria>
+@{
+    ViewData["Title"] = "Auditoría";
+    var f = (FiltroAuditoria)ViewBag.Filtro;
+    var entidades = (List<string>)ViewBag.Entidades;
+    var acciones = new[] { "Alta", "Modificacion", "Baja", "CambioClave", "RecuperarClave", "RestablecerClave", "Resguardo", "Restauracion" };
+}
+<div class="mb-4 flex items-start justify-between">
+  <div><h1 class="titulo">Auditoría</h1><p class="subtitulo">Quién hizo cada acción, cuándo, y cuáles eran los valores originales y los nuevos.</p></div>
+  <button type="button" onclick="window.print()" class="no-print btn-secondary">Exportar PDF / Imprimir</button>
+</div>
+<partial name="_Pestanas" />
+
+<form method="get" class="no-print card p-4 mb-4 grid md:grid-cols-6 gap-3 items-end">
+  <div><label class="label">Desde</label><input type="date" name="desde" value="@f.Desde?.ToString("yyyy-MM-dd")" class="input" /></div>
+  <div><label class="label">Hasta</label><input type="date" name="hasta" value="@f.Hasta?.ToString("yyyy-MM-dd")" class="input" /></div>
+  <div><label class="label">Usuario</label><input name="usuario" value="@f.Usuario" class="input" /></div>
+  <div><label class="label">Entidad</label>
+    <select name="entidad" class="input"><option value="">Todas</option>
+      @foreach (var e in entidades.Where(e => e != AccionesAuditoria.EntidadSesion)) { <option value="@e" selected="@(f.Entidad == e)">@e</option> }
+    </select></div>
+  <div><label class="label">Acción</label>
+    <select name="accion" class="input"><option value="">Todas</option>
+      @foreach (var a in acciones) { <option value="@a" selected="@(f.Accion == a)">@a</option> }
+    </select></div>
+  <div class="flex gap-2"><input name="entidadId" value="@f.EntidadId" placeholder="Id" class="input w-20" /><button class="btn-primary">Filtrar</button></div>
+</form>
+
+<div class="card overflow-hidden">
+  <table class="w-full">
+    <thead class="bg-slate-50 border-b border-slate-200"><tr><th class="th">Fecha y hora</th><th class="th">Usuario</th><th class="th">Acción</th><th class="th">Entidad</th><th class="th">Id</th><th class="th">Detalle</th><th class="th"></th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+      @if (Model.Count == 0) { <tr><td colspan="7" class="td text-center text-slate-400 py-8">Sin registros.</td></tr> }
+      @foreach (var a in Model.Where(x => x.Entidad != AccionesAuditoria.EntidadSesion || !string.IsNullOrEmpty(f.Entidad)))
+      {
+        var color = a.Accion switch { "Alta" => "text-emerald-700 bg-emerald-50", "Baja" => "text-red-700 bg-red-50", "Modificacion" => "text-amber-700 bg-amber-50", _ => "text-slate-700 bg-slate-100" };
+        <tr class="hover:bg-slate-50">
+          <td class="td whitespace-nowrap">@a.Fecha.ToString("dd/MM/yyyy HH:mm:ss")</td>
+          <td class="td font-medium">@a.Usuario</td>
+          <td class="td"><span class="px-2 py-0.5 rounded text-xs font-semibold @color">@a.Accion</span></td>
+          <td class="td">@a.Entidad</td>
+          <td class="td">
+            @if (a.Entidad == nameof(Pedido)) { <a asp-controller="Pedido" asp-action="Detalle" asp-route-id="@a.EntidadId" class="text-emerald-700 hover:underline">#@a.EntidadId</a> }
+            else { @a.EntidadId }
+          </td>
+          <td class="td text-xs text-slate-500 max-w-xs truncate">@(a.Detalle ?? a.ValoresNuevos ?? a.ValoresAnteriores)</td>
+          <td class="td text-right"><a asp-action="Detalle" asp-route-id="@a.Id" class="btn-sm btn bg-slate-100 text-slate-700 hover:bg-slate-200">Ver</a></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <partial name="_Paginado" />
+</div>

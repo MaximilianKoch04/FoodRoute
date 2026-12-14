@@ -1,0 +1,14 @@
+@{
+    var errores = ViewContext.ModelState.Where(m => string.IsNullOrEmpty(m.Key)).SelectMany(m => m.Value!.Errors).ToList();
+}
+@if (errores.Count > 0)
+{
+    <div class="mb-5 p-4 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm" role="alert">
+        <ul class="list-disc ml-5 space-y-1">
+            @foreach (var e in errores)
+            {
+                <li>@e.ErrorMessage</li>
+            }
+        </ul>
+    </div>
+}

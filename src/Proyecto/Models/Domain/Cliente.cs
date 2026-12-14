@@ -27,8 +27,5 @@ namespace Proyecto.Models.Domain
         public EstadoCliente EstadoCuenta { get; set; } = EstadoCliente.ACTIVO;
         // Propiedad de navegación (Un cliente puede tener muchos pedidos)
         public virtual ICollection<Pedido>? Pedidos { get; set; }
-
-        // Propiedad de navegación (Un cliente puede tener muchos pedidos)
-        // public virtual ICollection<Pedido>? Pedidos { get; set; } // Lo descomentamos cuando hagamos Pedido
     }
 }

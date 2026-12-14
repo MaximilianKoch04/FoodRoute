@@ -1,0 +1,54 @@
+@model List<PedidosMesVM>
+@{ ViewData["Title"] = "Pedidos por mes"; var anio = (int)ViewBag.Anio; }
+<partial name="_Encabezado" model="@($"Pedidos entregados por mes - {anio}")" />
+
+<form method="get" class="no-print card p-4 mb-5 flex gap-3 items-end">
+  <div><label class="label">Año</label><input type="number" name="anio" value="@anio" min="2020" max="2100" class="input w-28" /></div>
+  <button class="btn-primary">Generar</button>
+</form>
+
+@{
+    var registrados = Model.Sum(m => m.Registrados);
+    var entregados = Model.Sum(m => m.Entregados);
+    var cancelados = Model.Sum(m => m.Cancelados);
+    var facturado = Model.Sum(m => m.Facturado);
+}
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-5">
+  <div class="card p-4"><p class="text-xs text-slate-500">Pedidos registrados</p><p class="text-2xl font-bold">@registrados</p></div>
+  <div class="card p-4"><p class="text-xs text-slate-500">Entregados</p><p class="text-2xl font-bold text-emerald-600">@entregados</p><p class="text-xs text-slate-500">tasa de entrega @(registrados == 0 ? 0 : entregados * 100 / registrados)%</p></div>
+  <div class="card p-4"><p class="text-xs text-slate-500">Cancelados</p><p class="text-2xl font-bold text-red-600">@cancelados</p><p class="text-xs text-slate-500">tasa de cancelación @(registrados == 0 ? 0 : cancelados * 100 / registrados)%</p></div>
+  <div class="card p-4"><p class="text-xs text-slate-500">Facturación (confirmados)</p><p class="text-2xl font-bold">$ @facturado.ToString("N0")</p></div>
+</div>
+
+<div class="card p-5 mb-5"><canvas id="grafico" height="110"></canvas></div>
+
+<div class="card overflow-hidden">
+  <table class="w-full">
+    <thead class="bg-slate-50"><tr><th class="th">Mes</th><th class="th text-right">Registrados</th><th class="th text-right">Entregados</th><th class="th text-right">Cancelados</th><th class="th text-right">Facturado</th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+      @foreach (var m in Model)
+      {
+        <tr><td class="td">@m.NombreMes</td><td class="td text-right">@m.Registrados</td><td class="td text-right">@m.Entregados</td><td class="td text-right">@m.Cancelados</td><td class="td text-right">$ @m.Facturado.ToString("N2")</td></tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+@section Scripts {
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  const d = @Json.Serialize(Model);
+  if (window.Chart) new Chart(document.getElementById('grafico'), {
+    data: {
+      labels: d.map(x => x.nombreMes),
+      datasets: [
+        { type: 'bar', label: 'Entregados', data: d.map(x => x.entregados), backgroundColor: '#16A34A', yAxisID: 'y' },
+        { type: 'bar', label: 'Cancelados', data: d.map(x => x.cancelados), backgroundColor: '#DC2626', yAxisID: 'y' },
+        { type: 'line', label: 'Facturado ($)', data: d.map(x => x.facturado), borderColor: '#0284C7', backgroundColor: '#0284C7', yAxisID: 'y1', tension: .3 }
+      ]
+    },
+    options: { scales: { y: { beginAtZero: true, title: { display: true, text: 'Pedidos' } },
+                         y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '$' } } } }
+  });
+</script>
+}
