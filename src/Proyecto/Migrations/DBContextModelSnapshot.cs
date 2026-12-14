@@ -356,9 +356,6 @@ namespace Proyecto.Migrations
                     b.Property<int>("IdLote")
                         .HasColumnType("int");
 
-                    b.Property<int?>("LoteIdLote")
-                        .HasColumnType("int");
-
                     b.Property<int>("Motivo")
                         .HasColumnType("int");
 
@@ -370,7 +367,7 @@ namespace Proyecto.Migrations
 
                     b.HasKey("IdBaja");
 
-                    b.HasIndex("LoteIdLote");
+                    b.HasIndex("IdLote");
 
                     b.ToTable("BajasPorMerma");
                 });
@@ -720,7 +717,9 @@ namespace Proyecto.Migrations
                 {
                     b.HasOne("Proyecto.Models.Domain.Lote", "Lote")
                         .WithMany()
-                        .HasForeignKey("LoteIdLote");
+                        .HasForeignKey("IdLote")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
 
                     b.Navigation("Lote");
                 });

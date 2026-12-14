@@ -272,6 +272,12 @@ namespace Proyecto.Tests
             var stockDespues = (await db.Productos.AsNoTracking().FirstAsync(p => p.IdProducto == prod.IdProducto)).StockFisicoTotal;
             Assert.Equal(stockAntes - 4, stockDespues);
             Assert.True(await db.BajasPorMerma.AnyAsync(b => b.IdLote == ok.Id && b.CantidadDescontada == 4));
+
+            // El reporte de mermas cruza la baja con su lote y producto (antes fallaba: FK mal mapeada)
+            var mermas = await sp.GetRequiredService<IReporteService>().MermasPorMotivoAsync(DateTime.Today.AddDays(-1), DateTime.Today);
+            var rotura = Assert.Single(mermas, m => m.Motivo == ReporteService.NombreMotivo(MotivoBaja.RoturaTraslado));
+            Assert.True(rotura.Cantidad >= 4);
+            Assert.Equal(rotura.Cantidad * prod.PrecioBase, rotura.ValorPerdido);
         }
     }
 }
