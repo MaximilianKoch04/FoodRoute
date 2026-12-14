@@ -75,6 +75,14 @@ namespace Proyecto.Models.Domain
                 .HasForeignKey(a => a.LineaDePedidoId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            // La baja por merma referencia al lote por IdLote (antes EF creaba una columna
+            // "LoteIdLote" aparte que quedaba siempre en NULL).
+            builder.Entity<BajaPorMerma>()
+                .HasOne(b => b.Lote)
+                .WithMany()
+                .HasForeignKey(b => b.IdLote)
+                .OnDelete(DeleteBehavior.Restrict);
+
             builder.Entity<AsignacionLote>()
                 .HasOne(a => a.Lote)
                 .WithMany()
