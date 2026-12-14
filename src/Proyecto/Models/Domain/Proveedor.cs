@@ -12,8 +12,11 @@ namespace Proyecto.Models.Domain
         [Required]
         public int IdProveedor { get; set; }
 
+        [Required(ErrorMessage = "El nombre de contacto es obligatorio")]
         public string? Nombre { get; set; }
+        [Required(ErrorMessage = "La razón social es obligatoria")]
         public string? RazonSocial { get; set; }
+        [Required(ErrorMessage = "El CUIT es obligatorio")]
         public string? Cuit { get; set; }
         public string? Telefono { get; set; }
 

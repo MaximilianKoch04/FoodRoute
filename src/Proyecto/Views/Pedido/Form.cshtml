@@ -1,0 +1,166 @@
+@model PedidoFormVM
+@{
+    var esAlta = Model.Id == null;
+    ViewData["Title"] = esAlta ? "Nuevo pedido" : $"Modificar pedido #{Model.Id}";
+    var productos = (List<ProductoParaPedidoVM>)ViewBag.Productos;
+    var clientes = (List<SelectListItem>)ViewBag.Clientes;
+}
+
+<div class="mb-6">
+  <h1 class="titulo">@ViewData["Title"]</h1>
+  <p class="subtitulo">El pedido queda PENDIENTE: el stock se descuenta recién al confirmarlo (RN-02).</p>
+</div>
+
+<partial name="_ErroresModelo" />
+
+<form asp-action="@(esAlta ? "Crear" : "Editar")" asp-route-id="@Model.Id" method="post" id="formPedido">
+  <div class="grid lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 space-y-6">
+      <div class="card p-6 grid md:grid-cols-2 gap-4">
+        <div class="md:col-span-2">
+          <label class="label" asp-for="ClienteId"></label>
+          @if (esAlta)
+          {
+            <select asp-for="ClienteId" asp-items="clientes" class="input"><option value="">-- Seleccione un cliente --</option></select>
+            <p class="text-xs text-slate-500 mt-1">Clientes DEUDORES o INACTIVOS no pueden registrar pedidos (RN-03).</p>
+          }
+          else
+          {
+            <input type="hidden" asp-for="ClienteId" />
+            <p class="input bg-slate-50">@clientes.FirstOrDefault(c => c.Value == Model.ClienteId.ToString())?.Text</p>
+          }
+          <span asp-validation-for="ClienteId" class="field-error"></span>
+        </div>
+        <div>
+          <label class="label" asp-for="FormaPago"></label>
+          <select asp-for="FormaPago" asp-items="Html.GetEnumSelectList<MediosDePago>()" class="input"></select>
+        </div>
+        <div>
+          <label class="label" asp-for="FechaEntregaEstimada"></label>
+          <input asp-for="FechaEntregaEstimada" type="date" class="input" min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+        </div>
+        <div class="md:col-span-2">
+          <label class="label" asp-for="Observaciones"></label>
+          <textarea asp-for="Observaciones" rows="2" class="input"></textarea>
+        </div>
+      </div>
+
+      <div class="card p-6">
+        <h2 class="font-semibold text-slate-800 mb-4">Detalle del pedido</h2>
+        <div class="flex flex-wrap gap-2 items-end mb-4">
+          <div class="flex-1 min-w-[200px]">
+            <label class="label">Producto</label>
+            <select id="selProducto" class="input">
+              <option value="">-- Buscar producto --</option>
+              @foreach (var p in productos)
+              {
+                <option value="@p.Id">@p.Nombre ($ @p.Precio.ToString("N2") - disp. @p.Disponible)</option>
+              }
+            </select>
+          </div>
+          <div class="w-28">
+            <label class="label">Cantidad</label>
+            <input id="txtCantidad" type="number" min="1" value="1" class="input" />
+          </div>
+          <button type="button" id="btnAgregar" class="btn-primary">Agregar</button>
+        </div>
+        <p id="alertaStock" class="hidden mb-3 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm font-medium"></p>
+
+        <table class="w-full">
+          <thead class="bg-slate-50 border-y border-slate-200">
+            <tr><th class="th">Producto</th><th class="th text-right">Precio</th><th class="th w-32">Cantidad</th><th class="th text-right">Subtotal</th><th class="th"></th></tr>
+          </thead>
+          <tbody id="lineas" class="divide-y divide-slate-100"></tbody>
+        </table>
+        <p id="sinLineas" class="text-center text-sm text-slate-400 py-6">Todavía no agregaste productos.</p>
+      </div>
+    </div>
+
+    <div>
+      <div class="card p-6 sticky top-0">
+        <h2 class="font-semibold text-slate-800 mb-4">Resumen</h2>
+        <div class="flex justify-between text-sm text-slate-600 mb-2"><span>Ítems</span><span id="cantItems">0</span></div>
+        <div class="flex justify-between text-lg font-bold text-slate-900 border-t border-slate-100 pt-3"><span>Total</span><span id="total">$ 0,00</span></div>
+        <button type="submit" class="btn-primary w-full mt-6">@(esAlta ? "Confirmar registro" : "Guardar cambios")</button>
+        <a asp-action="@(esAlta ? "Index" : "Detalle")" asp-route-id="@Model.Id" class="btn-secondary w-full mt-2">Cancelar</a>
+      </div>
+    </div>
+  </div>
+</form>
+
+@section Scripts {
+<script>
+  const productos = @Json.Serialize(productos);
+  let lineas = @Json.Serialize(Model.Lineas.Select(l => new { idProducto = l.IdProducto, cantidad = l.Cantidad }));
+  const fmt = n => '$ ' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const prod = id => productos.find(p => p.id === id);
+
+  function alerta(msg) {
+    const el = document.getElementById('alertaStock');
+    el.textContent = msg || '';
+    el.classList.toggle('hidden', !msg);
+  }
+
+  function render() {
+    const tbody = document.getElementById('lineas');
+    tbody.innerHTML = '';
+    let total = 0;
+    lineas.forEach((l, i) => {
+      const p = prod(l.idProducto);
+      if (!p) return;
+      const subtotal = p.precio * l.cantidad;
+      total += subtotal;
+      const excede = l.cantidad > p.disponible;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="td font-medium">${p.nombre}<span class="block text-xs ${excede ? 'text-red-600 font-semibold' : 'text-slate-400'}">Disponible: ${p.disponible}</span>
+            <input type="hidden" name="Lineas[${i}].IdProducto" value="${p.id}"></td>
+        <td class="td text-right">${fmt(p.precio)}</td>
+        <td class="td"><input type="number" min="1" max="${p.disponible}" name="Lineas[${i}].Cantidad" value="${l.cantidad}" data-i="${i}" class="input cant ${excede ? 'border-red-500' : ''}"></td>
+        <td class="td text-right font-semibold">${fmt(subtotal)}</td>
+        <td class="td text-right"><button type="button" data-quitar="${i}" class="text-red-600 hover:underline text-sm">Quitar</button></td>`;
+      tbody.appendChild(tr);
+    });
+    document.getElementById('sinLineas').classList.toggle('hidden', lineas.length > 0);
+    document.getElementById('cantItems').textContent = lineas.length;
+    document.getElementById('total').textContent = fmt(total);
+  }
+
+  document.getElementById('btnAgregar').addEventListener('click', () => {
+    const id = parseInt(document.getElementById('selProducto').value);
+    const cant = parseInt(document.getElementById('txtCantidad').value);
+    if (!id) return alerta('Seleccione un producto.');
+    if (!cant || cant <= 0) return alerta('La cantidad debe ser mayor a 0.');
+    const p = prod(id);
+    const existente = lineas.find(l => l.idProducto === id);
+    const nueva = (existente ? existente.cantidad : 0) + cant;
+    // Validar stock físico: se bloquea el ítem y se sugiere la cantidad máxima (flujo alternativo CUD-01)
+    if (nueva > p.disponible) return alerta(`Stock insuficiente de ${p.nombre}. Cantidad máxima disponible: ${p.disponible}.`);
+    alerta('');
+    if (existente) existente.cantidad = nueva; else lineas.push({ idProducto: id, cantidad: cant });
+    render();
+  });
+
+  document.getElementById('lineas').addEventListener('change', e => {
+    if (!e.target.classList.contains('cant')) return;
+    const l = lineas[parseInt(e.target.dataset.i)];
+    l.cantidad = parseInt(e.target.value) || 0;
+    const p = prod(l.idProducto);
+    alerta(l.cantidad > p.disponible ? `Stock insuficiente de ${p.nombre}. Cantidad máxima disponible: ${p.disponible}.` : '');
+    render();
+  });
+
+  document.getElementById('lineas').addEventListener('click', e => {
+    const i = e.target.dataset.quitar;
+    if (i === undefined) return;
+    lineas.splice(parseInt(i), 1);
+    render();
+  });
+
+  document.getElementById('formPedido').addEventListener('submit', e => {
+    if (lineas.length === 0) { e.preventDefault(); alerta('RN-01: el pedido debe tener al menos una línea de detalle.'); }
+  });
+
+  render();
+</script>
+}

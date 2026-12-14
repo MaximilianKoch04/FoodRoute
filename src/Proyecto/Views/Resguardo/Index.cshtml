@@ -1,0 +1,59 @@
+@model List<ResguardoInfo>
+@{
+    ViewData["Title"] = "Resguardo y restauración";
+    bool disponible = ViewBag.Disponible;
+}
+<div class="mb-6">
+  <h1 class="titulo">Resguardo y restauración</h1>
+  <p class="subtitulo">Política: backup <b>completo</b> semanal (domingo 02:00) + <b>diferencial</b> diario (lunes a sábado 02:00), retención 30 días. Base: <b>@ViewBag.Base</b></p>
+</div>
+
+@if (!disponible)
+{
+  <div class="card p-6 text-sm text-slate-600">El resguardo sólo está disponible cuando la aplicación usa SQL Server.</div>
+}
+else
+{
+  <div class="grid md:grid-cols-2 gap-5 mb-6">
+    <form asp-action="Generar" method="post" class="card p-5">
+      <input type="hidden" name="diferencial" value="false" />
+      <h2 class="font-semibold text-slate-800">Backup completo</h2>
+      <p class="text-sm text-slate-500 mt-1 mb-4">Copia toda la base. Es la base necesaria para los diferenciales.</p>
+      <button class="btn-primary">Generar backup completo</button>
+    </form>
+    <form asp-action="Generar" method="post" class="card p-5">
+      <input type="hidden" name="diferencial" value="true" />
+      <h2 class="font-semibold text-slate-800">Backup diferencial</h2>
+      <p class="text-sm text-slate-500 mt-1 mb-4">Sólo los cambios desde el último completo: más rápido y liviano.</p>
+      <button class="btn-secondary">Generar backup diferencial</button>
+    </form>
+  </div>
+
+  <div class="card overflow-hidden">
+    <div class="px-5 py-4 border-b border-slate-100 font-semibold text-slate-800">Historial de resguardos (incluye los de la tarea programada)</div>
+    <table class="w-full">
+      <thead class="bg-slate-50"><tr><th class="th">Fecha</th><th class="th">Tipo</th><th class="th text-right">Tamaño</th><th class="th">Archivo</th><th class="th text-right">Acciones</th></tr></thead>
+      <tbody class="divide-y divide-slate-100">
+        @if (Model.Count == 0) { <tr><td colspan="5" class="td text-center text-slate-400 py-8">Todavía no hay resguardos.</td></tr> }
+        @foreach (var r in Model)
+        {
+          <tr>
+            <td class="td whitespace-nowrap">@r.Fecha.ToString("dd/MM/yyyy HH:mm")</td>
+            <td class="td"><span class="px-2 py-0.5 rounded text-xs font-semibold @(r.Tipo == "Completo" ? "bg-emerald-50 text-emerald-700" : "bg-sky-50 text-sky-700")">@r.Tipo</span></td>
+            <td class="td text-right">@((r.TamanioBytes / 1024d / 1024d).ToString("N1")) MB</td>
+            <td class="td text-xs text-slate-500 break-all">@r.Archivo</td>
+            <td class="td text-right whitespace-nowrap">
+              <form asp-action="Verificar" asp-route-id="@r.BackupSetId" method="post" class="inline"><button class="btn-sm btn bg-slate-100 text-slate-700 hover:bg-slate-200">Verificar</button></form>
+              <button type="button" class="btn-sm btn bg-red-50 text-red-700 hover:bg-red-100" onclick="document.getElementById('rest-@r.BackupSetId').classList.toggle('hidden')">Restaurar</button>
+              <form id="rest-@r.BackupSetId" asp-action="Restaurar" asp-route-id="@r.BackupSetId" method="post" class="hidden mt-2 flex gap-2 justify-end">
+                <input name="confirmacion" placeholder="Escriba RESTAURAR" class="input w-40" />
+                <button class="btn-danger btn-sm">Confirmar</button>
+              </form>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <p class="text-xs text-slate-500 mt-3">Al restaurar, la base vuelve al estado de ese resguardo (si es diferencial, se restaura primero su completo base). Todos los usuarios deben volver a iniciar sesión.</p>
+}

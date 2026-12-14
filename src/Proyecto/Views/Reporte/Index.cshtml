@@ -1,0 +1,19 @@
+@{ ViewData["Title"] = "Reportes"; }
+<div class="mb-6"><h1 class="titulo">Reportes y tablero de control</h1><p class="subtitulo">Información para la toma de decisiones de la gerencia. Todos se pueden exportar a PDF.</p></div>
+<div class="grid md:grid-cols-3 gap-5">
+  <a asp-action="ProductosMasVendidos" class="card p-6 hover:shadow-md transition">
+    <p class="text-xs font-bold uppercase text-emerald-600">Ventas</p>
+    <h2 class="text-lg font-semibold text-slate-800 mt-1">Productos más vendidos</h2>
+    <p class="text-sm text-slate-500 mt-2">Ranking por unidades e importe en un período. Ayuda a planificar compras y negociar con proveedores.</p>
+  </a>
+  <a asp-action="PedidosPorMes" class="card p-6 hover:shadow-md transition">
+    <p class="text-xs font-bold uppercase text-sky-600">Logística</p>
+    <h2 class="text-lg font-semibold text-slate-800 mt-1">Pedidos entregados por mes</h2>
+    <p class="text-sm text-slate-500 mt-2">Evolución de pedidos registrados, entregados, cancelados y facturación mensual.</p>
+  </a>
+  <a asp-action="Mermas" class="card p-6 hover:shadow-md transition">
+    <p class="text-xs font-bold uppercase text-red-600">Inventario</p>
+    <h2 class="text-lg font-semibold text-slate-800 mt-1">Merma y productos críticos</h2>
+    <p class="text-sm text-slate-500 mt-2">Pérdida en $ por motivo de baja y productos bajo stock mínimo o con lotes por vencer.</p>
+  </a>
+</div>

@@ -260,6 +260,85 @@ namespace Proyecto.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("Proyecto.Models.Domain.AsignacionLote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Cantidad")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IdLote")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LineaDePedidoId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IdLote");
+
+                    b.HasIndex("LineaDePedidoId");
+
+                    b.ToTable("AsignacionesLote");
+                });
+
+            modelBuilder.Entity("Proyecto.Models.Domain.Auditoria", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Accion")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Detalle")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("DireccionIp")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Entidad")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("EntidadId")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("Fecha")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Usuario")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("ValoresAnteriores")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ValoresNuevos")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Fecha");
+
+                    b.HasIndex("Entidad", "EntidadId");
+
+                    b.ToTable("Auditorias");
+                });
+
             modelBuilder.Entity("Proyecto.Models.Domain.BajaPorMerma", b =>
                 {
                     b.Property<int>("IdBaja")
@@ -284,6 +363,9 @@ namespace Proyecto.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Observaciones")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Usuario")
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("IdBaja");
@@ -335,25 +417,25 @@ namespace Proyecto.Migrations
                     b.Property<int>("CantidadSolicitada")
                         .HasColumnType("int");
 
+                    b.Property<int>("IdProducto")
+                        .HasColumnType("int");
+
                     b.Property<int>("PedidoId")
                         .HasColumnType("int");
 
                     b.Property<decimal>("PrecioUnitarioHistorico")
                         .HasColumnType("decimal(18,2)");
 
-                    b.Property<int>("ProductoId")
-                        .HasColumnType("int");
-
                     b.Property<decimal>("SubtotalLinea")
                         .HasColumnType("decimal(18,2)");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("IdProducto");
+
                     b.HasIndex("PedidoId");
 
-                    b.HasIndex("ProductoId");
-
-                    b.ToTable("LineaDePedido");
+                    b.ToTable("LineasDePedido");
                 });
 
             modelBuilder.Entity("Proyecto.Models.Domain.Lote", b =>
@@ -366,7 +448,8 @@ namespace Proyecto.Migrations
 
                     b.Property<string>("CodigoLote")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<int>("Estado")
                         .HasColumnType("int");
@@ -404,14 +487,32 @@ namespace Proyecto.Migrations
                     b.Property<int>("EstadoActual")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("FechaConfirmacion")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("FechaEmision")
                         .HasColumnType("datetime2");
 
                     b.Property<DateTime?>("FechaEntregaEstimada")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("FechaEntregaReal")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("FormaPago")
                         .HasColumnType("int");
+
+                    b.Property<string>("HojaDeRuta")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("MotivoCancelacion")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("Observaciones")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<decimal>("SubtotalBruto")
                         .HasColumnType("decimal(18,2)");
@@ -428,7 +529,7 @@ namespace Proyecto.Migrations
 
                     b.HasIndex("VendedorId");
 
-                    b.ToTable("Pedido");
+                    b.ToTable("Pedidos");
                 });
 
             modelBuilder.Entity("Proyecto.Models.Domain.Producto", b =>
@@ -439,8 +540,14 @@ namespace Proyecto.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdProducto"));
 
+                    b.Property<string>("Categoria")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
                     b.Property<string>("Nombre")
-                        .HasColumnType("nvarchar(max)");
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<decimal>("PrecioBase")
                         .HasColumnType("decimal(18,2)");
@@ -449,6 +556,9 @@ namespace Proyecto.Migrations
                         .HasColumnType("bit");
 
                     b.Property<int>("StockFisicoTotal")
+                        .HasColumnType("int");
+
+                    b.Property<int>("StockMinimo")
                         .HasColumnType("int");
 
                     b.HasKey("IdProducto");
@@ -465,12 +575,15 @@ namespace Proyecto.Migrations
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("IdProveedor"));
 
                     b.Property<string>("Cuit")
+                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Nombre")
+                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("RazonSocial")
+                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Telefono")
@@ -584,6 +697,25 @@ namespace Proyecto.Migrations
                     b.Navigation("Remito");
                 });
 
+            modelBuilder.Entity("Proyecto.Models.Domain.AsignacionLote", b =>
+                {
+                    b.HasOne("Proyecto.Models.Domain.Lote", "Lote")
+                        .WithMany()
+                        .HasForeignKey("IdLote")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Proyecto.Models.Domain.LineaDePedido", "LineaDePedido")
+                        .WithMany("Asignaciones")
+                        .HasForeignKey("LineaDePedidoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("LineaDePedido");
+
+                    b.Navigation("Lote");
+                });
+
             modelBuilder.Entity("Proyecto.Models.Domain.BajaPorMerma", b =>
                 {
                     b.HasOne("Proyecto.Models.Domain.Lote", "Lote")
@@ -595,15 +727,15 @@ namespace Proyecto.Migrations
 
             modelBuilder.Entity("Proyecto.Models.Domain.LineaDePedido", b =>
                 {
+                    b.HasOne("Proyecto.Models.Domain.Producto", "Producto")
+                        .WithMany()
+                        .HasForeignKey("IdProducto")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Proyecto.Models.Domain.Pedido", "Pedido")
                         .WithMany("Lineas")
                         .HasForeignKey("PedidoId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("Proyecto.Models.Domain.Producto", "Producto")
-                        .WithMany()
-                        .HasForeignKey("ProductoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -628,7 +760,7 @@ namespace Proyecto.Migrations
                     b.HasOne("Proyecto.Models.Domain.Cliente", "Cliente")
                         .WithMany("Pedidos")
                         .HasForeignKey("ClienteId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("Proyecto.Models.Domain.ApplicationUser", "Vendedor")
@@ -654,6 +786,11 @@ namespace Proyecto.Migrations
             modelBuilder.Entity("Proyecto.Models.Domain.Cliente", b =>
                 {
                     b.Navigation("Pedidos");
+                });
+
+            modelBuilder.Entity("Proyecto.Models.Domain.LineaDePedido", b =>
+                {
+                    b.Navigation("Asignaciones");
                 });
 
             modelBuilder.Entity("Proyecto.Models.Domain.Pedido", b =>

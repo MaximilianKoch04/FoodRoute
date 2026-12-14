@@ -13,10 +13,12 @@ namespace Proyecto.Models.Domain
         [Required]
         public int IdLote { get; set; }
         
-        [Required]
+        [Required(ErrorMessage = "El código de lote es obligatorio")]
+        [MaxLength(50)]
         public string? CodigoLote { get; set; }
         public DateTime FechaIngreso { get; set; }
         public DateTime FechaVencimiento { get; set; }
+        [Range(0, 1000000, ErrorMessage = "La cantidad no puede ser negativa")]
         public int StockActualLote { get; set; }
         public EstadoLote Estado { get; set; }
 
@@ -24,6 +26,14 @@ namespace Proyecto.Models.Domain
         public int IdProducto {get;set;}
 
         public Producto Producto { get; set; } = null!;
+
+        /// <summary>Devuelve stock al lote (ej. cancelación de un pedido ya confirmado).</summary>
+        public void ReponerStock(int cantidad)
+        {
+            if (cantidad <= 0) return;
+            StockActualLote += cantidad;
+            if (Estado == EstadoLote.Agotado) Estado = EstadoLote.Disponible;
+        }
 
         public void VerificarCaducidad(DateTime fechaActual)
         {

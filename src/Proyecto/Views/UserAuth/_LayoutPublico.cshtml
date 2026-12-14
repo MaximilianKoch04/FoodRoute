@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FoodRoute - @ViewData["Title"]</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+<main class="min-h-screen flex items-center justify-center bg-stone-100 px-4 py-12">
+  <div class="w-full max-w-md mx-auto">
+    <div class="bg-white rounded-xl shadow-lg shadow-black/5 border border-gray-200 px-8 py-10 sm:px-10 sm:py-12">
+      <div class="flex items-center justify-center gap-3 mb-8">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+             stroke-linecap="round" stroke-linejoin="round" class="w-9 h-9 text-emerald-700" aria-hidden="true">
+          <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" />
+          <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+        </svg>
+        <span class="text-3xl font-bold text-emerald-700">FoodRoute</span>
+      </div>
+      @if (TempData["Msg"] != null)
+      {
+        <div class="mb-6 rounded-lg border border-emerald-300/50 bg-emerald-50 p-4 text-sm text-emerald-700">@TempData["Msg"]</div>
+      }
+      @RenderBody()
+    </div>
+    <p class="text-center text-xs text-gray-400 mt-6">FoodRoute &copy; @DateTime.Now.Year. Todos los derechos reservados.</p>
+  </div>
+</main>
+@await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

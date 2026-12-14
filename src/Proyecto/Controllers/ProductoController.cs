@@ -1,110 +1,105 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Proyecto.Models.Domain;
-using Microsoft.AspNetCore.Authorization; // Para usar [Authorize]
+using Proyecto.Security;
 
 namespace Proyecto.Controllers
-{   [Authorize]
-    public class ProductoController : Controller 
+{
+    /// <summary>Catálogo maestro de productos (CUI-02 Dar de alta nuevo producto).</summary>
+    [Permiso(Permisos.ProductosVer)]
+    public class ProductoController : Controller
     {
         private readonly DBContext _context;
-        public ProductoController (DBContext context)
+
+        public ProductoController(DBContext context) => _context = context;
+
+        public async Task<IActionResult> Index(string? buscar)
         {
-            _context = context;
+            var q = _context.Productos.AsNoTracking().AsQueryable();
+            if (!string.IsNullOrWhiteSpace(buscar))
+                q = q.Where(p => p.Nombre!.Contains(buscar) || p.Categoria!.Contains(buscar));
+
+            ViewBag.Buscar = buscar;
+            return View(await q.OrderBy(p => p.Nombre).ToListAsync());
         }
 
+        [HttpGet]
+        [Permiso(Permisos.ProductosGestionar)]
+        public IActionResult Crear() => View(new Producto());
 
-        // 1. LISTADO DE PRODUCTOS
-        public IActionResult Index()
-        {
-            var producto = _context.Productos.ToList();
-            return View(producto);
-        }
-
-        // 2. VISTA PARA CREAR (GET)
-        // Solo muestra el formulario vacío
-        public IActionResult Crear()
-        {
-            return View();
-        }
-
-        // 3. PROCESAR LA CREACIÓN (POST)
-        // Recibe los datos que el usuario escribió en el formulario
         [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult Crear(Producto producto)
+        [Permiso(Permisos.ProductosGestionar)]
+        public async Task<IActionResult> Crear(Producto producto)
         {
-            if (ModelState.IsValid)
+            ModelState.Remove(nameof(Producto.Lotes));
+            producto.Nombre = producto.Nombre?.Trim();
+
+            // A1 (CUI-02): nombre duplicado
+            if (!string.IsNullOrEmpty(producto.Nombre) && await _context.Productos.AnyAsync(p => p.Nombre == producto.Nombre))
+                ModelState.AddModelError(nameof(Producto.Nombre), "El producto ya existe en el catálogo.");
+
+            if (!ModelState.IsValid) return View(producto);
+
+            producto.StockFisicoTotal = 0; // el stock llega sólo por ingreso de lotes
+            _context.Productos.Add(producto);
+            await _context.SaveChangesAsync();
+
+            TempData["Msg"] = $"Producto {producto.Nombre} dado de alta. Ya puede recibir stock.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpGet]
+        [Permiso(Permisos.ProductosGestionar)]
+        public async Task<IActionResult> Editar(int id)
+        {
+            var producto = await _context.Productos.FindAsync(id);
+            return producto == null ? NotFound() : View(producto);
+        }
+
+        [HttpPost]
+        [Permiso(Permisos.ProductosGestionar)]
+        public async Task<IActionResult> Editar(Producto producto)
+        {
+            ModelState.Remove(nameof(Producto.Lotes));
+            producto.Nombre = producto.Nombre?.Trim();
+
+            if (!string.IsNullOrEmpty(producto.Nombre) &&
+                await _context.Productos.AnyAsync(p => p.Nombre == producto.Nombre && p.IdProducto != producto.IdProducto))
+                ModelState.AddModelError(nameof(Producto.Nombre), "Ya existe otro producto con ese nombre.");
+
+            if (!ModelState.IsValid) return View(producto);
+
+            var actual = await _context.Productos.FindAsync(producto.IdProducto);
+            if (actual == null) return NotFound();
+
+            // Sólo se actualizan los datos comerciales; el stock NO se toca desde acá
+            actual.Nombre = producto.Nombre;
+            actual.Categoria = producto.Categoria;
+            actual.PrecioBase = producto.PrecioBase;
+            actual.StockMinimo = producto.StockMinimo;
+            actual.RequiereFrio = producto.RequiereFrio;
+            await _context.SaveChangesAsync();
+
+            TempData["Msg"] = $"Producto {actual.Nombre} actualizado.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [Permiso(Permisos.ProductosGestionar)]
+        public async Task<IActionResult> Eliminar(int id)
+        {
+            var producto = await _context.Productos.FindAsync(id);
+            if (producto == null) return NotFound();
+
+            if (await _context.Lotes.AnyAsync(l => l.IdProducto == id) || await _context.LineasDePedido.AnyAsync(l => l.IdProducto == id))
             {
-                _context.Productos.Add(producto);
-                _context.SaveChanges();
+                TempData["Error"] = $"No se puede eliminar {producto.Nombre}: tiene lotes o pedidos asociados (se conserva para la trazabilidad).";
                 return RedirectToAction(nameof(Index));
             }
-            return View(producto);
-        }
 
-        // ==========================================
-        // 1. EDITAR (Muestra el formulario con los datos cargados)
-        // ==========================================
-        [HttpGet]
-        public IActionResult Editar(int id)
-        {
-            // Buscamos el producto en SQL Server por su ID
-            var producto = _context.Productos.Find(id);
-            
-            if (producto == null)
-            {
-                return NotFound(); // Si alguien pone un ID que no existe, tira error 404
-            }
-
-            return View(producto); // Le mandamos la cebolla encontrada al HTML
-        }
-
-        // ==========================================
-        // 2. EDITAR (Guarda los cambios nuevos)
-        // ==========================================
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        public IActionResult Editar(Producto producto)
-        {
-            ModelState.Remove("Lotes"); // Limpiamos validaciones extra
-
-            if (ModelState.IsValid)
-            {
-                _context.Productos.Update(producto);
-                _context.SaveChanges(); // ¡Impacta el cambio en la BD!
-                return RedirectToAction(nameof(Index)); // Vuelve al catálogo
-            }
-            return View(producto);
-        }
-
-        // ==========================================
-        // 3. ELIMINAR (Borra el producto directo)
-        // ==========================================
-        // ==========================================
-        // 3. ELIMINAR (Con red de seguridad SQL)
-        // ==========================================
-        [HttpPost]
-        public IActionResult Eliminar(int id)
-        {
-            var producto = _context.Productos.Find(id);
-            if (producto != null)
-            {
-                try
-                {
-                    _context.Productos.Remove(producto);
-                    _context.SaveChanges(); 
-                }
-                catch (Exception) // <-- Esta es la red gigante que atrapa la explosión de la foto
-                {
-                    // Le mandamos el mensaje a la vista
-                    TempData["Error"] = "No podés eliminar este producto porque actualmente tiene Lotes (stock) en el depósito.";
-                    return RedirectToAction(nameof(Index));
-                }
-            }
+            _context.Productos.Remove(producto);
+            await _context.SaveChangesAsync();
+            TempData["Msg"] = $"Producto {producto.Nombre} eliminado.";
             return RedirectToAction(nameof(Index));
         }
     }

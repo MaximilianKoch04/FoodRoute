@@ -1,0 +1,50 @@
+@model UsuarioFormVM
+@{
+    var esAlta = string.IsNullOrEmpty(Model.Id);
+    ViewData["Title"] = esAlta ? "Nuevo usuario" : "Editar usuario";
+    var grupos = (List<Microsoft.AspNetCore.Identity.IdentityRole>)ViewBag.Grupos;
+}
+<div class="max-w-3xl mx-auto card p-8">
+  <h1 class="titulo mb-6">@ViewData["Title"]</h1>
+  <partial name="_ErroresModelo" />
+
+  <form asp-action="@(esAlta ? "Crear" : "Editar")" method="post" class="space-y-5">
+    <input type="hidden" asp-for="Id" />
+    <div class="grid md:grid-cols-2 gap-4">
+      <div class="md:col-span-2"><label class="label" asp-for="NombreCompleto"></label><input asp-for="NombreCompleto" class="input" /><span asp-validation-for="NombreCompleto" class="field-error"></span></div>
+      <div><label class="label" asp-for="UserName"></label><input asp-for="UserName" class="input" /><span asp-validation-for="UserName" class="field-error"></span></div>
+      <div><label class="label" asp-for="Email"></label><input asp-for="Email" class="input" /><span asp-validation-for="Email" class="field-error"></span></div>
+      @if (esAlta)
+      {
+        <div class="md:col-span-2">
+          <label class="label" asp-for="Password"></label><input asp-for="Password" class="input" />
+          <span asp-validation-for="Password" class="field-error"></span>
+          <p class="text-xs text-slate-500 mt-1">Mínimo 8 caracteres, con mayúscula, minúscula y número.</p>
+        </div>
+      }
+    </div>
+
+    <div>
+      <p class="label">Grupos asignados <span class="font-normal text-slate-500">(puede pertenecer a uno o varios)</span></p>
+      <div class="grid sm:grid-cols-2 gap-2">
+        @foreach (var g in grupos)
+        {
+          <label class="flex items-center gap-2 p-3 border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer">
+            <input type="checkbox" name="GruposSeleccionados" value="@g.Id" class="h-4 w-4" @(Model.GruposSeleccionados.Contains(g.Id) ? "checked" : "") />
+            <span class="text-sm font-medium">@g.Name</span>
+          </label>
+        }
+      </div>
+      <span asp-validation-for="GruposSeleccionados" class="field-error"></span>
+    </div>
+
+    <label class="flex items-center gap-2 text-sm">
+      <input asp-for="Habilitado" class="h-4 w-4" /> Usuario habilitado para iniciar sesión
+    </label>
+
+    <div class="flex gap-3 pt-4 border-t border-slate-100">
+      <button class="btn-primary">Guardar</button>
+      <a asp-action="Index" class="btn-secondary">Cancelar</a>
+    </div>
+  </form>
+</div>

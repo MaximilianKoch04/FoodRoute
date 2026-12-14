@@ -1,0 +1,50 @@
+@model List<Auditoria>
+@{
+    ViewData["Title"] = "Auditoría de sesiones";
+    var f = (FiltroAuditoria)ViewBag.Filtro;
+}
+<div class="mb-4 flex items-start justify-between">
+  <div><h1 class="titulo">Auditoría</h1><p class="subtitulo">Inicios de sesión, cierres de sesión e intentos fallidos.</p></div>
+  <button type="button" onclick="window.print()" class="no-print btn-secondary">Exportar PDF / Imprimir</button>
+</div>
+<partial name="_Pestanas" />
+
+<form method="get" class="no-print card p-4 mb-4 flex flex-wrap gap-3 items-end">
+  <div><label class="label">Desde</label><input type="date" name="desde" value="@f.Desde?.ToString("yyyy-MM-dd")" class="input" /></div>
+  <div><label class="label">Hasta</label><input type="date" name="hasta" value="@f.Hasta?.ToString("yyyy-MM-dd")" class="input" /></div>
+  <div><label class="label">Usuario</label><input name="usuario" value="@f.Usuario" class="input" /></div>
+  <div><label class="label">Evento</label>
+    <select name="accion" class="input">
+      <option value="">Todos</option>
+      <option value="Login" selected="@(f.Accion == "Login")">Inicio de sesión</option>
+      <option value="Logout" selected="@(f.Accion == "Logout")">Cierre de sesión</option>
+      <option value="LoginFallido" selected="@(f.Accion == "LoginFallido")">Intento fallido</option>
+    </select></div>
+  <button class="btn-primary">Filtrar</button>
+</form>
+
+<div class="card overflow-hidden">
+  <table class="w-full">
+    <thead class="bg-slate-50 border-b border-slate-200"><tr><th class="th">Fecha y hora</th><th class="th">Usuario</th><th class="th">Evento</th><th class="th">Detalle</th><th class="th">IP</th></tr></thead>
+    <tbody class="divide-y divide-slate-100">
+      @if (Model.Count == 0) { <tr><td colspan="5" class="td text-center text-slate-400 py-8">Sin registros.</td></tr> }
+      @foreach (var a in Model)
+      {
+        var (texto, color) = a.Accion switch
+        {
+            "Login" => ("Inicio de sesión", "text-emerald-700 bg-emerald-50"),
+            "Logout" => ("Cierre de sesión", "text-slate-700 bg-slate-100"),
+            _ => ("Intento fallido", "text-red-700 bg-red-50")
+        };
+        <tr>
+          <td class="td whitespace-nowrap">@a.Fecha.ToString("dd/MM/yyyy HH:mm:ss")</td>
+          <td class="td font-medium">@a.Usuario</td>
+          <td class="td"><span class="px-2 py-0.5 rounded text-xs font-semibold @color">@texto</span></td>
+          <td class="td text-slate-500">@a.Detalle</td>
+          <td class="td text-slate-500">@a.DireccionIp</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+  <partial name="_Paginado" />
+</div>

@@ -1,0 +1,31 @@
+@model BajaMermaVM
+@{ ViewData["Title"] = "Registrar baja por merma"; }
+<div class="max-w-xl mx-auto card p-8">
+  <h1 class="titulo">Registrar baja / merma</h1>
+  <p class="subtitulo mb-6">Lote <b>@Model.CodigoLote</b> — @Model.Producto — stock actual: <b>@Model.StockActual</b></p>
+  <partial name="_ErroresModelo" />
+  <form asp-action="Baja" method="post" class="space-y-4">
+    <input type="hidden" asp-for="IdLote" />
+    <div>
+      <label class="label" asp-for="Cantidad">Cantidad a descontar</label>
+      <input asp-for="Cantidad" type="number" min="1" max="@Model.StockActual" class="input" />
+      <span asp-validation-for="Cantidad" class="field-error"></span>
+    </div>
+    <div>
+      <label class="label" asp-for="Motivo">Motivo</label>
+      <select asp-for="Motivo" class="input">
+        <option value="">-- Seleccione el motivo --</option>
+        @foreach (var m in Enum.GetValues<MotivoBaja>())
+        {
+          <option value="@m" selected="@(Model.Motivo == m)">@ReporteService.NombreMotivo(m)</option>
+        }
+      </select>
+      <span asp-validation-for="Motivo" class="field-error"></span>
+    </div>
+    <div>
+      <label class="label" asp-for="Observaciones"></label>
+      <textarea asp-for="Observaciones" rows="2" class="input"></textarea>
+    </div>
+    <div class="flex gap-3"><button class="btn-danger">Confirmar baja</button><a asp-action="Index" class="btn-secondary">Cancelar</a></div>
+  </form>
+</div>

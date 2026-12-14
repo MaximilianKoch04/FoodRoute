@@ -1,0 +1,27 @@
+@model RecuperarClaveVM
+@{
+    Layout = "_LayoutPublico";
+    ViewData["Title"] = "Recuperar contraseña";
+}
+<div class="text-center mb-6">
+  <h1 class="text-2xl font-semibold text-gray-900">Recuperar contraseña</h1>
+  <p class="text-gray-500 text-sm mt-2">Te enviaremos un enlace para elegir una nueva contraseña.</p>
+</div>
+
+@if (TempData["LinkDesarrollo"] != null)
+{
+  <div class="mb-6 rounded-lg border border-amber-300 bg-amber-50 p-4 text-xs text-amber-800 break-all">
+    <b>Modo desarrollo (sin servidor de correo):</b> el correo se guardó en App_Data/Correos. Enlace:
+    <a class="underline" href="@TempData["LinkDesarrollo"]">restablecer contraseña</a>
+  </div>
+}
+
+<form asp-action="RecuperarClave" method="post" class="flex flex-col gap-4">
+  <div>
+    <label asp-for="Email" class="text-sm font-medium text-gray-900">Email registrado</label>
+    <input asp-for="Email" type="email" class="w-full mt-1 rounded-lg border border-gray-300 px-4 py-2.5 text-sm" />
+    <span asp-validation-for="Email" class="text-xs text-red-600"></span>
+  </div>
+  <button type="submit" class="w-full rounded-lg bg-emerald-600 py-2.5 text-sm font-medium text-white hover:bg-emerald-700">Enviar enlace</button>
+  <a asp-action="Login" class="text-center text-sm text-gray-500 hover:underline">Volver al inicio de sesión</a>
+</form>

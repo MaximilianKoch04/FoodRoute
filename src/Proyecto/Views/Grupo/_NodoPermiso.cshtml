@@ -1,0 +1,29 @@
+@model (ComponentePermiso Nodo, List<string> Seleccionados, bool Bloqueado)
+@* Vista recursiva del árbol Composite: una Familia se dibuja con sus hijos, una Patente como checkbox *@
+@if (Model.Nodo.EsFamilia)
+{
+    var patentes = Model.Nodo.ObtenerPatentes().Select(p => p.Codigo).ToList();
+    var todas = patentes.All(p => Model.Seleccionados.Contains(p));
+    <fieldset class="familia border border-slate-200 rounded-lg p-4">
+      <legend class="px-1">
+        <label class="flex items-center gap-2 font-semibold text-sm text-slate-800">
+          <input type="checkbox" class="h-4 w-4 marcar-familia" @(todas ? "checked" : "") @(Model.Bloqueado ? "disabled" : "") />
+          @Model.Nodo.Nombre
+        </label>
+      </legend>
+      <div class="grid sm:grid-cols-2 gap-2 mt-1">
+        @foreach (var hijo in Model.Nodo.Hijos)
+        {
+          <partial name="_NodoPermiso" model="(hijo, Model.Seleccionados, Model.Bloqueado)" />
+        }
+      </div>
+    </fieldset>
+}
+else
+{
+    <label class="flex items-start gap-2 text-sm text-slate-700 p-1.5 rounded hover:bg-slate-50">
+      <input type="checkbox" name="PermisosSeleccionados" value="@Model.Nodo.Codigo" class="h-4 w-4 mt-0.5 patente"
+             @(Model.Seleccionados.Contains(Model.Nodo.Codigo) ? "checked" : "") @(Model.Bloqueado ? "disabled" : "") />
+      <span>@Model.Nodo.Nombre <span class="block text-[11px] text-slate-400 font-mono">@Model.Nodo.Codigo</span></span>
+    </label>
+}

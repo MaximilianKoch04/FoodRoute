@@ -1,0 +1,57 @@
+@model IEnumerable<Pedido>
+@{
+    ViewData["Title"] = "Pedidos";
+    var permisos = await PermisoService.ObtenerPermisosAsync(User);
+    EstadoPedido? estado = ViewBag.Estado;
+}
+<div class="mb-6 flex items-center justify-between">
+  <div>
+    <h1 class="titulo">Pedidos</h1>
+    <p class="subtitulo">Ciclo de vida: Pendiente → Confirmado → En preparación → En reparto → Entregado</p>
+  </div>
+  @if (permisos.Contains(Permisos.PedidosCrear))
+  {
+    <a asp-action="Crear" class="btn-primary">+ Nuevo pedido</a>
+  }
+</div>
+
+<div class="flex flex-wrap gap-2 mb-4">
+  <a asp-action="Index" class="btn-sm btn @(estado == null ? "bg-slate-800 text-white" : "bg-white border border-slate-200 text-slate-600")">Todos</a>
+  @foreach (var e in Enum.GetValues<EstadoPedido>())
+  {
+    <a asp-action="Index" asp-route-estado="@e" class="btn-sm btn @(estado == e ? "bg-slate-800 text-white" : "bg-white border border-slate-200 text-slate-600")">@e.ToString().Replace("_", " ")</a>
+  }
+</div>
+
+<form method="get" class="mb-4 flex gap-2 max-w-md">
+  <input type="hidden" name="estado" value="@estado" />
+  <input name="buscar" value="@ViewBag.Buscar" placeholder="N° de pedido, cliente o CUIT" class="input" />
+  <button class="btn-secondary">Buscar</button>
+</form>
+
+<div class="card overflow-hidden">
+  <table class="w-full">
+    <thead class="bg-slate-50 border-b border-slate-200">
+      <tr><th class="th">N°</th><th class="th">Fecha</th><th class="th">Cliente</th><th class="th">Vendedor</th><th class="th">Entrega est.</th><th class="th text-right">Total</th><th class="th">Estado</th><th class="th"></th></tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      @if (!Model.Any())
+      {
+        <tr><td colspan="8" class="td text-center text-slate-400 py-10">No hay pedidos para mostrar.</td></tr>
+      }
+      @foreach (var p in Model)
+      {
+        <tr class="hover:bg-slate-50">
+          <td class="td font-semibold">#@p.Idpedido</td>
+          <td class="td">@p.FechaEmision.ToString("dd/MM/yyyy HH:mm")</td>
+          <td class="td font-medium text-slate-900">@p.Cliente?.RazonSocial</td>
+          <td class="td">@p.Vendedor?.UserName</td>
+          <td class="td">@p.FechaEntregaEstimada?.ToString("dd/MM/yyyy")</td>
+          <td class="td text-right font-semibold">$ @p.TotalFinal.ToString("N2")</td>
+          <td class="td"><partial name="_EstadoPedido" model="p.EstadoActual" /></td>
+          <td class="td text-right"><a asp-action="Detalle" asp-route-id="@p.Idpedido" class="btn-sm btn bg-slate-100 text-slate-700 hover:bg-slate-200">Ver</a></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

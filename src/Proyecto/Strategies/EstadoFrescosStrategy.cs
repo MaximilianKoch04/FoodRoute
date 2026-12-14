@@ -1,24 +1,23 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Proyecto.Models.Emuns;
 
 namespace Proyecto.Strategies
 {
+    /// <summary>
+    /// Productos frescos / que requieren frío: vida útil corta.
+    /// Se consideran "próximos a vencer" cuando les quedan 3 días o menos.
+    /// </summary>
     public class EstadoFrescosStrategy : IEvaluadorEstadoStrategy
     {
-        public EstadoLote EvaluarEstado(DateTime fechaVencimiento)
-        {
-            var diasRestantes = (fechaVencimiento - DateTime.Now).TotalDays;
+        public const int DiasAlerta = 3;
 
-            if (diasRestantes < 0)
-                return EstadoLote.Vencido;
-            else if (diasRestantes <= 3)
-                return EstadoLote.ProximoAVencer;
-            else
-                return EstadoLote.Disponible;
+        public EstadoLote EvaluarEstado(DateTime fechaVencimiento, DateTime? hoy = null)
+        {
+            var diasRestantes = (fechaVencimiento.Date - (hoy ?? DateTime.Today).Date).TotalDays;
+
+            if (diasRestantes < 0) return EstadoLote.Vencido;
+            if (diasRestantes <= DiasAlerta) return EstadoLote.ProximoAVencer;
+            return EstadoLote.Disponible;
         }
-        
     }
 }

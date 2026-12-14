@@ -1,0 +1,152 @@
+@model Pedido
+@{
+    ViewData["Title"] = $"Pedido #{Model.Idpedido}";
+    var permisos = (HashSet<string>)ViewBag.Permisos;
+    var trazabilidad = ViewBag.Trazabilidad as List<Auditoria>;
+    var siguientes = MaquinaEstadosPedido.SiguientesEstadosLogisticos(Model.EstadoActual).ToList();
+    var pasos = new[] { EstadoPedido.PENDIENTE, EstadoPedido.CONFIRMADO, EstadoPedido.EN_PREPARACION, EstadoPedido.EN_REPARTO, EstadoPedido.ENTREGADO };
+    var indiceActual = Array.IndexOf(pasos, Model.EstadoActual);
+}
+
+<div class="mb-6 flex flex-wrap items-start justify-between gap-4">
+  <div>
+    <a asp-action="Index" class="text-sm text-slate-500 hover:text-slate-800">← Pedidos</a>
+    <h1 class="titulo mt-1">Pedido #@Model.Idpedido <partial name="_EstadoPedido" model="Model.EstadoActual" /></h1>
+    <p class="subtitulo">Emitido el @Model.FechaEmision.ToString("dd/MM/yyyy HH:mm") por @(Model.Vendedor?.UserName ?? "-")</p>
+  </div>
+  <div class="flex flex-wrap gap-2">
+    <a asp-action="Comprobante" asp-route-id="@Model.Idpedido" target="_blank" class="btn-secondary">Comprobante / PDF</a>
+    @if (MaquinaEstadosPedido.PuedeModificarse(Model.EstadoActual) && permisos.Contains(Permisos.PedidosModificar))
+    {
+      <a asp-action="Editar" asp-route-id="@Model.Idpedido" class="btn bg-amber-500 text-white hover:bg-amber-600">Modificar</a>
+    }
+    @if (Model.EstadoActual == EstadoPedido.PENDIENTE && permisos.Contains(Permisos.PedidosConfirmar))
+    {
+      <form asp-action="Confirmar" asp-route-id="@Model.Idpedido" method="post" onsubmit="return confirm('Al confirmar se descuenta el stock de los lotes (FEFO). ¿Continuar?');">
+        <button class="btn-primary">Confirmar pedido</button>
+      </form>
+    }
+  </div>
+</div>
+
+@if (Model.EstadoActual != EstadoPedido.CANCELADO)
+{
+  <div class="card p-5 mb-6">
+    <ol class="flex items-center w-full">
+      @for (var i = 0; i < pasos.Length; i++)
+      {
+        var hecho = i <= indiceActual;
+        <li class="flex-1 flex items-center @(i < pasos.Length - 1 ? "after:content-[''] after:flex-1 after:h-1 after:mx-2 " + (i < indiceActual ? "after:bg-brand" : "after:bg-slate-200") : "")">
+          <span class="flex flex-col items-center">
+            <span class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold @(hecho ? "bg-brand text-white" : "bg-slate-200 text-slate-500")">@(i + 1)</span>
+            <span class="text-[11px] mt-1 font-medium @(hecho ? "text-slate-800" : "text-slate-400")">@pasos[i].ToString().Replace("_", " ")</span>
+          </span>
+        </li>
+      }
+    </ol>
+  </div>
+}
+else
+{
+  <div class="mb-6 p-4 rounded-lg bg-slate-100 border border-slate-200 text-sm text-slate-700">
+    <b>Pedido cancelado.</b> Motivo: @Model.MotivoCancelacion
+  </div>
+}
+
+<div class="grid lg:grid-cols-3 gap-6">
+  <div class="lg:col-span-2 space-y-6">
+    <div class="card overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 font-semibold text-slate-800">Detalle</div>
+      <table class="w-full">
+        <thead class="bg-slate-50"><tr><th class="th">Producto</th><th class="th text-right">Cantidad</th><th class="th text-right">Precio unit.</th><th class="th text-right">Subtotal</th><th class="th">Lotes (FEFO)</th></tr></thead>
+        <tbody class="divide-y divide-slate-100">
+          @foreach (var l in Model.Lineas)
+          {
+            <tr>
+              <td class="td font-medium">@l.Producto?.Nombre</td>
+              <td class="td text-right">@l.CantidadSolicitada</td>
+              <td class="td text-right">$ @l.PrecioUnitarioHistorico.ToString("N2")</td>
+              <td class="td text-right font-semibold">$ @l.SubtotalLinea.ToString("N2")</td>
+              <td class="td text-xs text-slate-500">
+                @if (l.Asignaciones.Count == 0) { <span>Se asignan al confirmar</span> }
+                @foreach (var a in l.Asignaciones)
+                {
+                  <span class="block">@a.Lote?.CodigoLote × @a.Cantidad (vence @a.Lote?.FechaVencimiento.ToString("dd/MM"))</span>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+        <tfoot><tr class="bg-slate-50"><td colspan="3" class="td text-right font-semibold">Total</td><td class="td text-right text-lg font-bold">$ @Model.TotalFinal.ToString("N2")</td><td></td></tr></tfoot>
+      </table>
+    </div>
+
+    @if (trazabilidad != null)
+    {
+      <div class="card">
+        <div class="px-5 py-4 border-b border-slate-100 font-semibold text-slate-800">Trazabilidad (auditoría)</div>
+        <ol class="p-5 space-y-3">
+          @foreach (var a in trazabilidad)
+          {
+            <li class="flex gap-3 text-sm">
+              <span class="text-slate-400 whitespace-nowrap w-36">@a.Fecha.ToString("dd/MM/yyyy HH:mm:ss")</span>
+              <span class="font-medium text-slate-700 w-28">@a.Usuario</span>
+              <span class="flex-1">@a.Accion de @a.Entidad #@a.EntidadId
+                <a asp-controller="Auditoria" asp-action="Detalle" asp-route-id="@a.Id" class="text-emerald-700 hover:underline ml-1">ver cambios</a></span>
+            </li>
+          }
+          @if (trazabilidad.Count == 0) { <li class="text-sm text-slate-400">Sin registros.</li> }
+        </ol>
+      </div>
+    }
+  </div>
+
+  <div class="space-y-6">
+    <div class="card p-5 text-sm space-y-2">
+      <h2 class="font-semibold text-slate-800 mb-2">Cliente</h2>
+      <p class="font-medium">@Model.Cliente?.RazonSocial</p>
+      <p class="text-slate-500">CUIT @Model.Cliente?.Cuit · Tel. @Model.Cliente?.Telefono</p>
+      <p class="text-slate-500">@Model.Cliente?.DireccionEntrega</p>
+      <hr class="my-3" />
+      <p><span class="text-slate-500">Forma de pago:</span> @Model.FormaPago.ToString().Replace("_", " ")</p>
+      <p><span class="text-slate-500">Entrega estimada:</span> @(Model.FechaEntregaEstimada?.ToString("dd/MM/yyyy") ?? "-")</p>
+      @if (Model.FechaConfirmacion.HasValue) { <p><span class="text-slate-500">Confirmado:</span> @Model.FechaConfirmacion?.ToString("dd/MM/yyyy HH:mm")</p> }
+      @if (!string.IsNullOrEmpty(Model.HojaDeRuta)) { <p><span class="text-slate-500">Hoja de ruta:</span> @Model.HojaDeRuta</p> }
+      @if (Model.FechaEntregaReal.HasValue) { <p><span class="text-slate-500">Entregado:</span> @Model.FechaEntregaReal?.ToString("dd/MM/yyyy HH:mm")</p> }
+      @if (!string.IsNullOrEmpty(Model.Observaciones)) { <p><span class="text-slate-500">Observaciones:</span> @Model.Observaciones</p> }
+    </div>
+
+    @if (siguientes.Count > 0 && permisos.Contains(Permisos.PedidosActualizarEstado))
+    {
+      <div class="card p-5">
+        <h2 class="font-semibold text-slate-800 mb-3">Actualizar estado</h2>
+        @foreach (var e in siguientes)
+        {
+          <form asp-action="CambiarEstado" asp-route-id="@Model.Idpedido" method="post" class="mb-2 space-y-2">
+            <input type="hidden" name="nuevoEstado" value="@e" />
+            @if (e == EstadoPedido.EN_REPARTO)
+            {
+              <input name="hojaDeRuta" class="input" placeholder="N° de hoja de ruta (obligatorio)" required />
+            }
+            <button class="btn-primary w-full">Pasar a @e.ToString().Replace("_", " ")</button>
+          </form>
+        }
+      </div>
+    }
+
+    @if (MaquinaEstadosPedido.PuedeCancelarse(Model.EstadoActual) && permisos.Contains(Permisos.PedidosCancelar))
+    {
+      <div class="card p-5">
+        <h2 class="font-semibold text-slate-800 mb-3">Cancelar pedido</h2>
+        <form asp-action="Cancelar" asp-route-id="@Model.Idpedido" method="post" class="space-y-2" onsubmit="return confirm('¿Seguro que querés cancelar el pedido #@Model.Idpedido?');">
+          <textarea name="motivo" rows="2" class="input" placeholder="Motivo de la cancelación (obligatorio)" required></textarea>
+          <button class="btn-danger w-full">Cancelar pedido</button>
+        </form>
+        @if (MaquinaEstadosPedido.StockDescontado(Model.EstadoActual))
+        {
+          <p class="text-xs text-slate-500 mt-2">El stock descontado se devolverá a los mismos lotes.</p>
+        }
+      </div>
+    }
+  </div>
+</div>

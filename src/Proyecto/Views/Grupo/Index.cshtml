@@ -1,0 +1,45 @@
+@model List<GrupoListadoVM>
+@{ ViewData["Title"] = "Grupos y permisos"; }
+
+<div class="mb-6 flex items-center justify-between">
+  <div>
+    <h1 class="titulo">Grupos de usuarios</h1>
+    <p class="subtitulo">Cada grupo tiene un conjunto de permisos. Los usuarios heredan los permisos de todos sus grupos.</p>
+  </div>
+  <a asp-action="Crear" class="btn-primary">+ Nuevo grupo</a>
+</div>
+
+<div class="card overflow-hidden">
+  <table class="w-full">
+    <thead class="bg-slate-50 border-b border-slate-200">
+      <tr><th class="th">Grupo</th><th class="th">Usuarios</th><th class="th">Permisos</th><th class="th text-right">Acciones</th></tr>
+    </thead>
+    <tbody class="divide-y divide-slate-100">
+      @foreach (var g in Model)
+      {
+        <tr class="hover:bg-slate-50">
+          <td class="td font-semibold text-slate-900">
+            @g.Nombre
+            @if (g.Protegido) { <span class="ml-2 text-[10px] uppercase bg-slate-100 text-slate-500 rounded px-1.5 py-0.5">protegido</span> }
+          </td>
+          <td class="td">@g.CantidadUsuarios</td>
+          <td class="td">
+            <div class="flex items-center gap-2">
+              <div class="w-28 h-1.5 bg-slate-100 rounded"><div class="h-1.5 bg-brand rounded" style="width:@(ViewBag.TotalPatentes == 0 ? 0 : g.CantidadPermisos * 100 / ViewBag.TotalPatentes)%"></div></div>
+              <span class="text-xs text-slate-500">@g.CantidadPermisos / @ViewBag.TotalPatentes</span>
+            </div>
+          </td>
+          <td class="td text-right whitespace-nowrap">
+            <a asp-action="Editar" asp-route-id="@g.Id" class="btn-sm btn bg-amber-50 text-amber-700 hover:bg-amber-100">Editar permisos</a>
+            @if (!g.Protegido)
+            {
+              <form asp-action="Eliminar" asp-route-id="@g.Id" method="post" class="inline" onsubmit="return confirm('¿Eliminar el grupo @g.Nombre?');">
+                <button class="btn-sm btn bg-red-50 text-red-700 hover:bg-red-100">Eliminar</button>
+              </form>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

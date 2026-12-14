@@ -1,152 +1,83 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using Microsoft.Identity.Client;
-using Proyecto.Repositories.Abstract;
-using Proyecto.Models.DTO;
 using Microsoft.AspNetCore.Identity;
 using Proyecto.Models.Domain;
-using Microsoft.EntityFrameworkCore;
-
+using Proyecto.Models.DTO;
+using Proyecto.Repositories.Abstract;
+using Proyecto.Services;
 
 namespace Proyecto.Repositories.Implementation
 {
-    public class UserAuthService : IUserAuthService 
+    public class UserAuthService : IUserAuthService
     {
         private readonly UserManager<ApplicationUser> userManager;
         private readonly SignInManager<ApplicationUser> signInManager;
+        private readonly IAuditoriaService auditoria;
 
-        public UserAuthService(UserManager<ApplicationUser> userManager, 
-                                SignInManager<ApplicationUser> signInManager)
+        public UserAuthService(UserManager<ApplicationUser> userManager,
+                               SignInManager<ApplicationUser> signInManager,
+                               IAuditoriaService auditoria)
         {
             this.userManager = userManager;
             this.signInManager = signInManager;
+            this.auditoria = auditoria;
         }
 
         public async Task<Status> LoginAsync(LoginModel login)
         {
-            var status = new Status();
-            var user = await userManager.FindByNameAsync(login.Username!);
+            var user = await userManager.FindByNameAsync(login.Username!)
+                       ?? await userManager.FindByEmailAsync(login.Username!);
 
             if (user == null)
             {
-                status.StatusCode = 0;
-                status.Message = "Usuario no encontrado.";
-                return status;
+                await auditoria.RegistrarEventoAsync(login.Username!, AccionesAuditoria.LoginFallido,
+                    AccionesAuditoria.EntidadSesion, null, "Usuario inexistente");
+                // Mismo mensaje para usuario o clave incorrecta: no se revela qué usuarios existen.
+                return new Status { StatusCode = 0, Message = "Usuario o contraseña incorrectos." };
             }
 
-           if (!await userManager.CheckPasswordAsync(user, login.Password!))
+            // lockoutOnFailure: true -> tras 5 intentos fallidos la cuenta se bloquea 15 minutos
+            var resultado = await signInManager.PasswordSignInAsync(user, login.Password!, login.Recordarme, lockoutOnFailure: true);
+
+            if (resultado.Succeeded)
             {
-                status.StatusCode = 0;
-                status.Message = "Contraseña incorrecta.";
-                return status;
+                await auditoria.RegistrarEventoAsync(user.UserName!, AccionesAuditoria.Login,
+                    AccionesAuditoria.EntidadSesion, user.Id, "Inicio de sesión exitoso");
+                return new Status { StatusCode = 1, Message = "Inicio de sesión exitoso." };
             }
 
-            var resultado = await signInManager.PasswordSignInAsync(user, login.Password!, true , false);
-
-            if (!resultado.Succeeded)
+            string motivo;
+            string mensaje;
+            if (resultado.IsLockedOut)
             {
-                status.StatusCode = 0;
-                status.Message = "Las credenciales son incorrectas.";
-        
+                var hasta = await userManager.GetLockoutEndDateAsync(user);
+                var inhabilitado = hasta.HasValue && hasta.Value.Year >= 9000;
+                motivo = inhabilitado ? "Usuario deshabilitado" : "Cuenta bloqueada por intentos fallidos";
+                mensaje = inhabilitado
+                    ? "Su usuario está deshabilitado. Contacte al administrador."
+                    : "Cuenta bloqueada temporalmente por demasiados intentos fallidos. Intente más tarde.";
+            }
+            else
+            {
+                motivo = "Contraseña incorrecta";
+                mensaje = "Usuario o contraseña incorrectos.";
             }
 
-            status.StatusCode = 1;
-            status.Message = "Inicio de sesión exitoso.";
+            await auditoria.RegistrarEventoAsync(user.UserName!, AccionesAuditoria.LoginFallido,
+                AccionesAuditoria.EntidadSesion, user.Id, motivo);
 
-            return status;  
-
-            
-
+            return new Status { StatusCode = 0, Message = mensaje };
         }
 
         public async Task LogoutAsync()
         {
+            var principal = signInManager.Context.User;
+            var nombre = principal?.Identity?.Name;
             await signInManager.SignOutAsync();
+
+            if (!string.IsNullOrEmpty(nombre))
+            {
+                await auditoria.RegistrarEventoAsync(nombre, AccionesAuditoria.Logout,
+                    AccionesAuditoria.EntidadSesion, userManager.GetUserId(principal!), "Cierre de sesión");
+            }
         }
-
-        public async Task<IEnumerable<ApplicationUser>> ObtenerUsuariosAsync()
-        {
-            // Busca a todos los usuarios en la base de datos
-            return await userManager.Users.ToListAsync();
-        }
-
-        public async Task<Status> CambiarRolAsync(string userId, string nuevoRol)
-{
-    var status = new Status();
-    var user = await userManager.FindByIdAsync(userId);
-    
-    if (user == null)
-    {
-        status.StatusCode = 0;
-        status.Message = "Usuario no encontrado.";
-        return status;
-    }
-
-    // Limpiamos los roles actuales para evitar conflictos
-    var rolesActuales = await userManager.GetRolesAsync(user);
-    await userManager.RemoveFromRolesAsync(user, rolesActuales);
-
-    // USAMOS EL NOMBRE DEL ROL TAL CUAL VIENE
-    // Si falla acá, es porque el 'nuevoRol' no existe en la tabla AspNetRoles
-    var resultado = await userManager.AddToRoleAsync(user, nuevoRol);
-
-    if (!resultado.Succeeded)
-    {
-        status.StatusCode = 0;
-        status.Message = "Error: " + string.Join(", ", resultado.Errors.Select(x => x.Description));
-        return status;
-    }
-
-    status.StatusCode = 1;
-    status.Message = "Rol actualizado correctamente.";
-    return status;
-}
-
-public async Task<Status> RegistroAsync(RegistrationModel model)
-{
-    var status = new Status();
-    
-    // 1. Verificamos si el usuario ya existe
-    var userExists = await userManager.FindByNameAsync(model.Username!);
-    if (userExists != null)
-    {
-        status.StatusCode = 0;
-        status.Message = "El nombre de usuario ya está en uso.";
-        return status;
-    }
-
-    // 2. Creamos el objeto de usuario (ApplicationUser)
-    var user = new ApplicationUser
-    {
-        UserName = model.Username,
-        Email = model.Email,
-        Nombre_completo = model.NombreCompleto,
-        EmailConfirmed = true // Para que pueda entrar directo
-    };
-
-    // 3. Lo guardamos en la base con su clave hasheada
-    var result = await userManager.CreateAsync(user, model.Password!);
-    
-    if (result.Succeeded)
-    {
-        // 4. Le asignamos el rol que eligió el Admin
-        if (!string.IsNullOrEmpty(model.Role))
-        {
-            await userManager.AddToRoleAsync(user, model.Role);
-        }
-        
-        status.StatusCode = 1;
-        status.Message = "Usuario creado exitosamente.";
-    }
-    else
-    {
-        status.StatusCode = 0;
-        status.Message = "Error: " + string.Join(", ", result.Errors.Select(x => x.Description));
-    }
-
-    return status;
-}
     }
 }
